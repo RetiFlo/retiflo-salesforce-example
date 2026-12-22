@@ -34,6 +34,17 @@ public with sharing class RetiFloClientSources {
 
     /**
      * @param sourceName Developer name of a registered source
+     * @return its label for a person; the name itself when it has no registration record
+     */
+    public static String labelOf(String sourceName) {
+        RetiFlo_Client_Source__mdt registration = String.isBlank(sourceName)
+            ? null
+            : RetiFlo_Client_Source__mdt.getInstance(sourceName);
+        return registration?.MasterLabel ?? sourceName;
+    }
+
+    /**
+     * @param sourceName Developer name of a registered source
      * @return the source
      * @throws RetiFloSyncException when no usable source has that name
      */

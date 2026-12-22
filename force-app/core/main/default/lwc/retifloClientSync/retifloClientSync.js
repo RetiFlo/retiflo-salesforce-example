@@ -1,0 +1,388 @@
+import { LightningElement } from "lwc";
+import { ShowToastEvent } from "lightning/platformShowToastEvent";
+import getSources from "@salesforce/apex/RetiFloSyncController.getSources";
+import getRows from "@salesforce/apex/RetiFloSyncController.getRows";
+import testConnection from "@salesforce/apex/RetiFloSyncController.testConnection";
+import createClient from "@salesforce/apex/RetiFloSyncController.createClient";
+import refreshPage from "@salesforce/apex/RetiFloSyncController.refreshPage";
+import finishRefresh from "@salesforce/apex/RetiFloSyncController.finishRefresh";
+
+const ALL_SOURCES = "All";
+
+const MODES = [
+  { label: "Held: record only, invite later", value: "created" },
+  { label: "Hands-off: advisor works the plan", value: "hands_off" },
+  { label: "Invite: email the client now", value: "invite" }
+];
+
+const FILING_LABELS = {
+  single: "Single",
+  married_filing_jointly: "Married filing jointly",
+  married_filing_separately: "Married filing separately",
+  head_of_household: "Head of household",
+  qualifying_surviving_spouse: "Qualifying surviving spouse"
+};
+
+const COLUMNS = [
+  { label: "Client", fieldName: "name" },
+  {
+    label: "Record",
+    fieldName: "recordUrl",
+    type: "url",
+    initialWidth: 90,
+    typeAttributes: { label: "Open", target: "_blank" }
+  },
+  { label: "Model", fieldName: "sourceLabel", initialWidth: 130 },
+  { label: "Email", fieldName: "email" },
+  { label: "State", fieldName: "state", initialWidth: 75 },
+  { label: "Date of birth", fieldName: "dateOfBirth", type: "date-local", initialWidth: 125 },
+  { label: "Partner", fieldName: "partnerName" },
+  { label: "Filing status", fieldName: "filingLabel" },
+  { label: "RetiFlo status", fieldName: "statusLabel", initialWidth: 140 },
+  { label: "Sync", fieldName: "syncLabel", initialWidth: 150 },
+  {
+    label: "Issues and last result",
+    fieldName: "note",
+    wrapText: true,
+    cellAttributes: { class: { fieldName: "noteClass" } }
+  }
+];
+
+// The longest wait RetiFlo may ask for that a batch sits through before giving up on a row.
+const MAX_WAIT_SECONDS = 90;
+// Codes after which trying the remaining rows is pointless.
+const STOP_CODES = ["daily_create_limit_reached", "credential_invalid", "credential_missing", "firm_inactive", "scope_missing"];
+
+function wait(milliseconds) {
+  if (milliseconds <= 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    // eslint-disable-next-line @lwc/lwc/no-async-operation
+    setTimeout(resolve, milliseconds);
+  });
+}
+
+function newKey(externalId) {
+  const random =
+    window.crypto && window.crypto.randomUUID
+      ? window.crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+  return `sf-${externalId}-${random}`.slice(0, 128);
+}
+
+function errorText(error) {
+  return error?.body?.message || error?.message || "Something went wrong.";
+}
+
+function describeOutcome(outcome) {
+  if (outcome.success) {
+    const parts = [];
+    if (outcome.replay) {
+      parts.push("Already created (replay)");
+    } else {
+      parts.push(outcome.result === "reopened" ? "Reopened" : "Created");
+    }
+    parts.push(`status ${outcome.status}`);
+    (outcome.warnings || []).forEach((warning) => parts.push(`warning ${warning}`));
+    return parts.join("; ");
+  }
+  const field = outcome.field ? ` (${outcome.field})` : "";
+  return `${outcome.code}${field}: ${outcome.message}`;
+}
+
+export default class RetifloClientSync extends LightningElement {
+  columns = COLUMNS;
+  modeOptions = MODES;
+  sourceOptions = [{ label: "All models", value: ALL_SOURCES }];
+  sourceName = ALL_SOURCES;
+  mode = "created";
+  skipChecks = false;
+
+  rows = [];
+  selectedKeys = [];
+  results = {};
+  connection;
+  loadError;
+
+  busy = false;
+  progressLabel = "";
+  progressDone = 0;
+  progressTotal = 0;
+
+  connectedCallback() {
+    this.loadSources();
+    this.loadRows();
+  }
+
+  // ---------- derived state ----------
+
+  get hasRows() {
+    return this.rows.length > 0;
+  }
+
+  get showEmpty() {
+    return !this.hasRows && !this.busy && !this.loadError;
+  }
+
+  get selectedRows() {
+    return this.rows.filter((row) => this.selectedKeys.includes(row.key));
+  }
+
+  get creatableSelected() {
+    return this.selectedRows.filter((row) => row.externalId && !row.inRetiFlo);
+  }
+
+  get createDisabled() {
+    return this.busy || this.creatableSelected.length === 0;
+  }
+
+  get createLabel() {
+    const count = this.creatableSelected.length;
+    return count > 0 ? `Create ${count} in RetiFlo` : "Create in RetiFlo";
+  }
+
+  get progressPercent() {
+    return this.progressTotal > 0 ? Math.round((this.progressDone / this.progressTotal) * 100) : 0;
+  }
+
+  get showProgressBar() {
+    return this.busy && this.progressTotal > 0;
+  }
+
+  get summary() {
+    const inRetiFlo = this.rows.filter((row) => row.inRetiFlo).length;
+    const different = this.rows.filter((row) => row.syncState === "Differences").length;
+    const flagged = this.rows.filter((row) => row.issues).length;
+    return `${this.rows.length} listed, ${inRetiFlo} in RetiFlo, ${different} with differences, ${flagged} with issues`;
+  }
+
+  get connectionOk() {
+    return this.connection && this.connection.success;
+  }
+
+  get connectionFailed() {
+    return this.connection && !this.connection.success;
+  }
+
+  get connectionText() {
+    const c = this.connection;
+    if (!c) {
+      return "";
+    }
+    if (!c.success) {
+      return `Connection failed: ${c.code}: ${c.message}`;
+    }
+    return (
+      `Connected to ${c.firmName} with key "${c.credentialName}" (${(c.scopes || []).join(", ") || "no scopes"}). ` +
+      `Limits: ${c.requestsPerMinute} calls a minute, ${c.createsPerDay} creates a day.`
+    );
+  }
+
+  // ---------- loading ----------
+
+  async loadSources() {
+    try {
+      const sources = await getSources();
+      this.sourceOptions = [
+        { label: "All models", value: ALL_SOURCES },
+        ...sources.map((source) => ({ label: source.label, value: source.name }))
+      ];
+    } catch (error) {
+      this.loadError = errorText(error);
+    }
+  }
+
+  async loadRows() {
+    try {
+      const rows = await getRows({ sourceName: this.sourceName });
+      this.rows = rows.map((row) => this.decorate(row));
+      this.loadError = undefined;
+    } catch (error) {
+      this.rows = [];
+      this.loadError = errorText(error);
+    }
+  }
+
+  decorate(row) {
+    const result = this.results[row.key];
+    const sync = row.syncState
+      ? row.syncState + (row.differenceCount ? ` (${row.differenceCount})` : "")
+      : "";
+    return {
+      ...row,
+      filingLabel: FILING_LABELS[row.filingStatus] || row.filingStatus,
+      statusLabel: row.inRetiFlo ? row.retifloStatus : "Not in RetiFlo",
+      syncLabel: sync,
+      note: result ? result.text : row.issues,
+      noteClass: result ? (result.ok ? "slds-text-color_success" : "slds-text-color_error") : "slds-text-color_weak"
+    };
+  }
+
+  // ---------- handlers ----------
+
+  handleSourceChange(event) {
+    this.sourceName = event.detail.value;
+    this.selectedKeys = [];
+    this.loadRows();
+  }
+
+  handleModeChange(event) {
+    this.mode = event.detail.value;
+  }
+
+  handleSkipChecksChange(event) {
+    this.skipChecks = event.target.checked;
+  }
+
+  handleSelection(event) {
+    this.selectedKeys = event.detail.selectedRows.map((row) => row.key);
+  }
+
+  async handleTestConnection() {
+    this.start("Testing the connection…", 0);
+    try {
+      await this.checkConnection();
+    } finally {
+      this.finish();
+    }
+  }
+
+  async handleRefresh() {
+    this.start("Reading clients from RetiFlo…", 0);
+    try {
+      let cursor = null;
+      let startedAt = null;
+      let total = 0;
+      do {
+        // Pages are read one at a time on purpose: each needs the cursor the one before returned.
+        // eslint-disable-next-line no-await-in-loop
+        const page = await refreshPage({ cursor, refreshStartedAt: startedAt });
+        if (!page.success) {
+          // Not finishing leaves every copy as it was: nothing is marked Gone on a partial read.
+          this.toast("Refresh stopped", describeOutcome(page), "error");
+          return;
+        }
+        total += page.count;
+        startedAt = page.refreshStartedAt;
+        cursor = page.nextCursor;
+        this.progressLabel = `Reading clients from RetiFlo… ${total} so far`;
+      } while (cursor);
+      const finished = await finishRefresh({ refreshStartedAt: startedAt });
+      if (!finished.success) {
+        this.toast("Refresh incomplete", describeOutcome(finished), "error");
+        return;
+      }
+      const gone = finished.count ? `; ${finished.count} no longer listed by RetiFlo` : "";
+      this.toast("Refreshed from RetiFlo", `${total} clients read${gone}.`, "success");
+    } catch (error) {
+      this.toast("Refresh failed", errorText(error), "error");
+    } finally {
+      await this.loadRows();
+      this.finish();
+    }
+  }
+
+  async handleCreate() {
+    const targets = this.creatableSelected;
+    if (targets.length === 0) {
+      return;
+    }
+    this.start(`Creating 0 of ${targets.length}…`, targets.length);
+    let created = 0;
+    let failed = 0;
+    let stoppedBy;
+    try {
+      // A failed connection test stops the batch before any create is spent.
+      if (!(await this.checkConnection())) {
+        return;
+      }
+      const perMinute = this.connection.requestsPerMinute;
+      const gap = perMinute > 0 ? Math.ceil(60000 / perMinute) : 0;
+      for (const row of targets) {
+        // One create at a time, paced to the key's per-minute limit.
+        // eslint-disable-next-line no-await-in-loop
+        const outcome = await this.createOne(row);
+        this.results = { ...this.results, [row.key]: { ok: outcome.success, text: describeOutcome(outcome) } };
+        if (outcome.success) {
+          created += 1;
+        } else {
+          failed += 1;
+        }
+        this.progressDone += 1;
+        this.progressLabel = `Creating ${this.progressDone} of ${targets.length}…`;
+        if (!outcome.success && STOP_CODES.includes(outcome.code)) {
+          stoppedBy = outcome.code;
+          break;
+        }
+        if (this.progressDone < targets.length) {
+          // eslint-disable-next-line no-await-in-loop
+          await wait(gap);
+        }
+      }
+      const skipped = targets.length - created - failed;
+      const text =
+        `${created} created, ${failed} not created` + (stoppedBy ? `, ${skipped} not tried (stopped by ${stoppedBy})` : "") + ".";
+      this.toast("Create in RetiFlo", text, failed === 0 ? "success" : "warning");
+    } catch (error) {
+      this.toast("Create failed", errorText(error), "error");
+    } finally {
+      this.selectedKeys = [];
+      await this.loadRows();
+      this.finish();
+    }
+  }
+
+  // ---------- helpers ----------
+
+  /** Creates one client, sitting through one rate-limit wait or one lost connection with the same key. */
+  async createOne(row) {
+    const request = {
+      externalId: row.externalId,
+      mode: this.mode,
+      idempotencyKey: newKey(row.externalId),
+      skipChecks: this.skipChecks
+    };
+    let outcome = await createClient(request);
+    const waitSeconds = outcome.retryAfterSeconds || 0;
+    const rateLimited = outcome.code === "rate_limited" && waitSeconds <= MAX_WAIT_SECONDS;
+    if (!outcome.success && (rateLimited || outcome.code === "transport_error")) {
+      this.progressLabel = rateLimited
+        ? `RetiFlo asked to wait ${waitSeconds} seconds…`
+        : "RetiFlo could not be reached; trying once more…";
+      await wait(rateLimited ? waitSeconds * 1000 : 2000);
+      // The same key: if the first attempt did reach RetiFlo, this returns its result instead of a second client.
+      outcome = await createClient(request);
+    }
+    return outcome;
+  }
+
+  async checkConnection() {
+    try {
+      this.connection = await testConnection();
+    } catch (error) {
+      this.connection = { success: false, code: "unexpected_error", message: errorText(error) };
+    }
+    if (!this.connection.success) {
+      this.toast("RetiFlo connection failed", `${this.connection.code}: ${this.connection.message}`, "error");
+    }
+    return this.connection.success;
+  }
+
+  start(label, total) {
+    this.busy = true;
+    this.progressLabel = label;
+    this.progressDone = 0;
+    this.progressTotal = total;
+  }
+
+  finish() {
+    this.busy = false;
+    this.progressLabel = "";
+    this.progressTotal = 0;
+  }
+
+  toast(title, message, variant) {
+    this.dispatchEvent(new ShowToastEvent({ title, message, variant, mode: variant === "success" ? "dismissible" : "sticky" }));
+  }
+}

@@ -61,7 +61,57 @@ public with sharing class RetiFloSyncService {
         public Datetime refreshStartedAt;
     }
 
+    /** The answer to a connection test, in a shape the sync screen can show. */
+    public class Connection {
+        @AuraEnabled
+        public Boolean success = true;
+        @AuraEnabled
+        public String code;
+        @AuraEnabled
+        public String message;
+        @AuraEnabled
+        public String firmName;
+        @AuraEnabled
+        public String credentialName;
+        @AuraEnabled
+        public List<String> scopes = new List<String>();
+        @AuraEnabled
+        public Integer requestsPerMinute;
+        @AuraEnabled
+        public Integer createsPerDay;
+        @AuraEnabled
+        public Integer rotationGraceHours;
+        /** When a rotated key stops working; null when the key is not being rotated. */
+        @AuraEnabled
+        public Datetime rotatesAt;
+    }
+
     private final RetiFloApi api = new RetiFloApi();
+
+    /**
+     * Tests the connection to RetiFlo with the firm's key.
+     * @return the firm, the key's scopes and the limits in force, or the refusal
+     */
+    public Connection testConnection() {
+        Connection connection = new Connection();
+        try {
+            RetiFloModels.WhoAmI me = this.api.whoAmI();
+            connection.firmName = me.firm?.name;
+            connection.credentialName = me.credential?.name;
+            connection.scopes = me.credential?.scopes ?? new List<String>();
+            connection.rotatesAt = me.credential?.rotatesAt;
+            connection.requestsPerMinute = me.limits?.requestsPerMinute;
+            connection.createsPerDay = me.limits?.createsPerDay;
+            connection.rotationGraceHours = me.limits?.rotationGraceHours;
+        } catch (Exception e) {
+            connection.success = false;
+            connection.message = e.getMessage();
+            connection.code = e instanceof RetiFloProblemException ? ((RetiFloProblemException) e).code : CODE_UNEXPECTED;
+        } finally {
+            RetiFloApiLogger.flush();
+        }
+        return connection;
+    }
 
     /**
      * Creates a Salesforce client in RetiFlo.
@@ -71,10 +121,23 @@ public with sharing class RetiFloSyncService {
      * @return the outcome
      */
     public Outcome create(String externalId, String mode, String idempotencyKey) {
+        return create(externalId, mode, idempotencyKey, false);
+    }
+
+    /**
+     * Creates a Salesforce client in RetiFlo, optionally without this side's own
+     * checks, so that RetiFlo's validation can be exercised with incomplete data.
+     * @param externalId The CRM id of the client
+     * @param mode created (held), hands_off or invite
+     * @param idempotencyKey A key made once for this create and reused on a retry
+     * @param skipChecks true to send the client even when it looks incomplete here
+     * @return the outcome
+     */
+    public Outcome create(String externalId, String mode, String idempotencyKey, Boolean skipChecks) {
         Outcome outcome = begin(externalId);
         try {
             RetiFloClientProfile profile = RetiFloClientSources.requireProfile(externalId);
-            List<String> problems = profile.validate();
+            List<String> problems = skipChecks == true ? new List<String>() : profile.validate();
             if (!problems.isEmpty()) {
                 throw RetiFloSyncException.of(RetiFloSyncException.CODE_INCOMPLETE, String.join(problems, ' '));
             }

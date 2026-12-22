@@ -1,0 +1,103 @@
+<template>
+  <lightning-card title="RetiFlo Sync" icon-name="standard:partners">
+    <div slot="actions">
+      <lightning-button-group>
+        <lightning-button
+          label="Test connection"
+          data-id="test-connection"
+          onclick={handleTestConnection}
+          disabled={busy}
+        ></lightning-button>
+        <lightning-button
+          label="Refresh from RetiFlo"
+          data-id="refresh"
+          icon-name="utility:refresh"
+          onclick={handleRefresh}
+          disabled={busy}
+        ></lightning-button>
+        <lightning-button
+          variant="brand"
+          label={createLabel}
+          data-id="create"
+          onclick={handleCreate}
+          disabled={createDisabled}
+        ></lightning-button>
+      </lightning-button-group>
+    </div>
+
+    <div class="slds-var-p-horizontal_medium">
+      <lightning-layout multiple-rows vertical-align="end">
+        <lightning-layout-item size="12" medium-device-size="3" padding="horizontal-small">
+          <lightning-combobox
+            label="Client model"
+            data-id="source"
+            value={sourceName}
+            options={sourceOptions}
+            onchange={handleSourceChange}
+            disabled={busy}
+          ></lightning-combobox>
+        </lightning-layout-item>
+        <lightning-layout-item size="12" medium-device-size="4" padding="horizontal-small">
+          <lightning-combobox
+            label="Create as"
+            data-id="mode"
+            value={mode}
+            options={modeOptions}
+            onchange={handleModeChange}
+            disabled={busy}
+          ></lightning-combobox>
+        </lightning-layout-item>
+        <lightning-layout-item size="12" medium-device-size="5" padding="horizontal-small">
+          <lightning-input
+            type="checkbox"
+            label="Send even if incomplete (let RetiFlo validate)"
+            data-id="skip-checks"
+            checked={skipChecks}
+            onchange={handleSkipChecksChange}
+            disabled={busy}
+          ></lightning-input>
+        </lightning-layout-item>
+      </lightning-layout>
+
+      <template lwc:if={connectionOk}>
+        <p class="slds-var-m-top_small slds-text-color_success" data-id="connection">{connectionText}</p>
+      </template>
+      <template lwc:if={connectionFailed}>
+        <p class="slds-var-m-top_small slds-text-color_error" data-id="connection">{connectionText}</p>
+      </template>
+
+      <template lwc:if={busy}>
+        <div class="slds-var-m-top_small" role="status">
+          <p data-id="progress">{progressLabel}</p>
+          <template lwc:if={showProgressBar}>
+            <lightning-progress-bar value={progressPercent} size="medium"></lightning-progress-bar>
+          </template>
+        </div>
+      </template>
+
+      <template lwc:if={loadError}>
+        <p class="slds-var-m-top_small slds-text-color_error" data-id="load-error">{loadError}</p>
+      </template>
+
+      <template lwc:if={hasRows}>
+        <p class="slds-var-m-vertical_small slds-text-color_weak" data-id="summary">{summary}</p>
+      </template>
+    </div>
+
+    <template lwc:if={hasRows}>
+      <lightning-datatable
+        key-field="key"
+        data={rows}
+        columns={columns}
+        selected-rows={selectedKeys}
+        onrowselection={handleSelection}
+        show-row-number-column
+      ></lightning-datatable>
+    </template>
+    <template lwc:if={showEmpty}>
+      <p class="slds-var-p-around_medium slds-text-color_weak" data-id="empty">
+        No clients to show. Add clients in Salesforce, or use Refresh from RetiFlo to read the clients RetiFlo holds.
+      </p>
+    </template>
+  </lightning-card>
+</template>
