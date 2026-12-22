@@ -10,6 +10,11 @@
   "settings": {
     "lightningExperienceSettings": {
       "enableS1DesktopEnabled": true
+    },
+    "industriesSettings": {
+      "enableFinancialAccountMgmt": true,
+      "enableGroupMembershipPref": true,
+      "enableManyToManyRelationships": true
     }
   }
 }
