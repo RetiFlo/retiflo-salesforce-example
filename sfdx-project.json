@@ -1,0 +1,15 @@
+{
+  "packageDirectories": [
+    {
+      "path": "force-app/core",
+      "default": true
+    },
+    {
+      "path": "force-app/adapters"
+    }
+  ],
+  "name": "retiflo-crm-example",
+  "namespace": "",
+  "sfdcLoginUrl": "https://login.salesforce.com",
+  "sourceApiVersion": "68.0"
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Registers one way a firm holds its clients in Salesforce. Each record names an Apex class implementing RetiFloClientSource.</description>
+    <label>RetiFlo Client Source</label>
+    <pluralLabel>RetiFlo Client Sources</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Source_Model__c</fullName>
+    <description>Developer name of the client source (RetiFlo_Client_Source__mdt) that owns the linked Salesforce record.</description>
+    <label>Source Model</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

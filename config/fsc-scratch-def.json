@@ -1,0 +1,15 @@
+{
+  "orgName": "RetiFlo CRM example (FSC)",
+  "edition": "Developer",
+  "features": [
+    "EnableSetPasswordInApi",
+    "PersonAccounts",
+    "ContactsToMultipleAccounts",
+    "FinancialServicesUser:10"
+  ],
+  "settings": {
+    "lightningExperienceSettings": {
+      "enableS1DesktopEnabled": true
+    }
+  }
+}
