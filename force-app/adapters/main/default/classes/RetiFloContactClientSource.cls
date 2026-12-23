@@ -3,7 +3,8 @@
  *
  * - The Contact is the primary person; its id is the CRM id sent to RetiFlo.
  * - The partner is the Contact named in RetiFlo_Partner__c. A Contact that is
- *   only someone's partner is not listed as a client of its own.
+ *   only someone's partner is not listed as a client of its own, and neither
+ *   is one that belongs to an FSC household.
  * - Filing status and advisor email are RetiFlo_Filing_Status__c and
  *   RetiFlo_Advisor_Email__c on the Contact; the owner's email is the fallback
  *   advisor for a create.
@@ -39,6 +40,10 @@ public with sharing class RetiFloContactClientSource implements RetiFloClientSou
         for (Contact person : query(null, maxRows)) {
             // Someone's partner who names no partner of their own rides on the other Contact's plan.
             if (partnersOnly.contains(person.Id) && person.RetiFlo_Partner__c == null) {
+                continue;
+            }
+            // A member of an FSC household is part of that household's client, not a client of their own.
+            if (RetiFloHouseholdMembers.contactIds().contains(person.Id)) {
                 continue;
             }
             profiles.add(toProfile(person));

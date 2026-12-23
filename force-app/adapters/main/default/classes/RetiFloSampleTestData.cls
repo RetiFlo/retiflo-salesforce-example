@@ -80,4 +80,67 @@ public class RetiFloSampleTestData {
             person.MailingState = stateCode;
         }
     }
+
+    /**
+     * Creates a Person Account. Call only where Person Accounts are enabled.
+     * @param firstName First name
+     * @param lastName Last name
+     * @param dateOfBirth Date of birth
+     * @return the inserted Person Account, with PersonContactId and RecordTypeId read back
+     */
+    public static Account createPersonAccount(String firstName, String lastName, Date dateOfBirth) {
+        SObject recordType = Database.query(
+            'SELECT Id FROM RecordType WHERE SobjectType = \'Account\' AND IsPersonType = true AND IsActive = true LIMIT 1'
+        )[0];
+        Account person = new Account();
+        person.put('RecordTypeId', recordType.Id);
+        person.put('FirstName', firstName);
+        person.put('LastName', lastName);
+        person.put('PersonEmail', (firstName + '.' + lastName).toLowerCase() + '@example.com');
+        person.put('PersonBirthdate', dateOfBirth);
+        if (Schema.SObjectType.Account.fields.getMap().containsKey('personmailingstatecode')) {
+            person.put('PersonMailingCountryCode', 'US');
+            person.put('PersonMailingStateCode', 'IA');
+        } else {
+            person.put('PersonMailingState', 'IA');
+        }
+        insert person;
+        Id personId = person.Id;
+        return (Account) Database.query('SELECT Id, RecordTypeId, PersonContactId, LastName FROM Account WHERE Id = :personId')[0];
+    }
+
+    /**
+     * Creates an FSC household: an Account with a household group. Call only where FSC households are enabled.
+     * @param name The household's name
+     * @return the inserted household Account
+     */
+    public static Account createHousehold(String name) {
+        Account household = new Account(Name = name);
+        insert household;
+        SObject householdGroup = ((SObject) Type.forName('PartyRelationshipGroup').newInstance()).getSObjectType().newSObject();
+        householdGroup.put('Name', name);
+        householdGroup.put('AccountId', household.Id);
+        householdGroup.put('Type', 'Household');
+        insert householdGroup;
+        return household;
+    }
+
+    /**
+     * Makes a person a member of a household.
+     * @param householdId The household Account
+     * @param contactId The person's Contact (a Person Account's PersonContactId, or a plain Contact)
+     * @param isPrimary Whether the person is the household's primary member
+     * @param roles The member's roles, or null
+     * @return the inserted relation
+     */
+    public static SObject addMember(Id householdId, Id contactId, Boolean isPrimary, String roles) {
+        SObject relation = ((SObject) Type.forName('AccountContactRelation').newInstance()).getSObjectType().newSObject();
+        relation.put('AccountId', householdId);
+        relation.put('ContactId', contactId);
+        relation.put('IsPrimaryMember', isPrimary);
+        relation.put('Roles', roles);
+        relation.put('IsActive', true);
+        insert relation;
+        return relation;
+    }
 }
