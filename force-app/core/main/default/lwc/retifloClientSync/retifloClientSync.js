@@ -6,6 +6,13 @@ import testConnection from "@salesforce/apex/RetiFloSyncController.testConnectio
 import createClient from "@salesforce/apex/RetiFloSyncController.createClient";
 import refreshPage from "@salesforce/apex/RetiFloSyncController.refreshPage";
 import finishRefresh from "@salesforce/apex/RetiFloSyncController.finishRefresh";
+import refreshOne from "@salesforce/apex/RetiFloSyncController.refreshOne";
+import sendInvitation from "@salesforce/apex/RetiFloSyncController.sendInvitation";
+import withdraw from "@salesforce/apex/RetiFloSyncController.withdraw";
+import link from "@salesforce/apex/RetiFloSyncController.link";
+import LightningConfirm from "lightning/confirm";
+import RetifloDiffModal from "c/retifloDiffModal";
+import RetifloLinkModal from "c/retifloLinkModal";
 
 const ALL_SOURCES = "All";
 
@@ -75,13 +82,13 @@ function errorText(error) {
   return error?.body?.message || error?.message || "Something went wrong.";
 }
 
-function describeOutcome(outcome) {
+function describeOutcome(outcome, done = "Created") {
   if (outcome.success) {
     const parts = [];
     if (outcome.replay) {
       parts.push("Already created (replay)");
     } else {
-      parts.push(outcome.result === "reopened" ? "Reopened" : "Created");
+      parts.push(outcome.result === "reopened" ? "Reopened" : done);
     }
     parts.push(`status ${outcome.status}`);
     (outcome.warnings || []).forEach((warning) => parts.push(`warning ${warning}`));
@@ -91,8 +98,13 @@ function describeOutcome(outcome) {
   return `${outcome.code}${field}: ${outcome.message}`;
 }
 
+// Statuses in which the person has not yet accepted, so a withdrawal is possible.
+const WITHDRAWABLE = ["created", "invited", "expired"];
+// Statuses in which an invitation (or, for a hands-off client, an invitation to claim) can be sent.
+const INVITABLE = ["created", "invited", "expired", "provisioned"];
+
 export default class RetifloClientSync extends LightningElement {
-  columns = COLUMNS;
+  columns = [...COLUMNS, { type: "action", typeAttributes: { rowActions: this.rowActions.bind(this) } }];
   modeOptions = MODES;
   sourceOptions = [{ label: "All models", value: ALL_SOURCES }];
   sourceName = ALL_SOURCES;
@@ -328,6 +340,130 @@ export default class RetifloClientSync extends LightningElement {
       this.toast("Create failed", errorText(error), "error");
     } finally {
       this.selectedKeys = [];
+      await this.loadRows();
+      this.finish();
+    }
+  }
+
+  // ---------- row actions ----------
+
+  /** Offers each row only what RetiFlo would accept for a client in its state. */
+  rowActions(row, done) {
+    const actions = [];
+    if (row.externalId && row.inRetiFlo) {
+      actions.push({ label: "Compare and apply…", name: "compare" });
+      actions.push({ label: "Read again from RetiFlo", name: "refresh" });
+      if (INVITABLE.includes(row.retifloStatus)) {
+        actions.push({ label: row.retifloStatus === "created" ? "Send invitation…" : "Send invitation again…", name: "invite" });
+      }
+      if (WITHDRAWABLE.includes(row.retifloStatus)) {
+        actions.push({ label: "Withdraw…", name: "withdraw" });
+      }
+    } else if (row.inRetiFlo) {
+      actions.push({ label: "Link to a Salesforce client…", name: "link" });
+    }
+    if (actions.length === 0) {
+      actions.push({ label: "Not in RetiFlo yet: select the row and use Create", name: "none", disabled: true });
+    }
+    done(actions);
+  }
+
+  async handleRowAction(event) {
+    const row = event.detail.row;
+    switch (event.detail.action.name) {
+      case "compare":
+        await this.compare(row);
+        break;
+      case "refresh":
+        await this.runOnRow(row, "Reading from RetiFlo…", () => refreshOne({ externalId: row.externalId }), "Read");
+        break;
+      case "invite":
+        await this.invite(row);
+        break;
+      case "withdraw":
+        await this.withdrawRow(row);
+        break;
+      case "link":
+        await this.linkRow(row);
+        break;
+      default:
+    }
+  }
+
+  async compare(row) {
+    const result = await RetifloDiffModal.open({
+      size: "medium",
+      description: "Compare this client's details in Salesforce and RetiFlo and choose which to keep",
+      externalId: row.externalId,
+      clientName: row.name,
+      status: row.retifloStatus,
+      identityEditable: row.identityEditable
+    });
+    // The dialog reads the client from RetiFlo when it opens, so the list is reloaded either way.
+    if (result && result.changed) {
+      this.results = { ...this.results, [row.key]: { ok: true, text: "Choices applied" } };
+    }
+    await this.loadRows();
+  }
+
+  async invite(row) {
+    const confirmed = await LightningConfirm.open({
+      label: "Send invitation",
+      message: `RetiFlo will email an invitation to ${row.email || row.name}. Any earlier invitation link stops working.`,
+      theme: "warning"
+    });
+    if (confirmed) {
+      await this.runOnRow(row, "Sending the invitation…", () => sendInvitation({ externalId: row.externalId }), "Invitation sent");
+    }
+  }
+
+  async withdrawRow(row) {
+    const confirmed = await LightningConfirm.open({
+      label: "Withdraw from RetiFlo",
+      message: `${row.name} will be removed from RetiFlo and any invitation cancelled. The Salesforce record is not changed.`,
+      theme: "warning"
+    });
+    if (confirmed) {
+      await this.runOnRow(row, "Withdrawing…", () => withdraw({ externalId: row.externalId }), "Withdrawn");
+    }
+  }
+
+  async linkRow(row) {
+    const email = (row.email || "").toLowerCase();
+    const candidates = this.rows
+      .filter((candidate) => candidate.externalId && !candidate.inRetiFlo)
+      .map((candidate) => {
+        const matches = email && (candidate.email || "").toLowerCase() === email;
+        return {
+          matches,
+          value: candidate.externalId,
+          label: `${candidate.name}${candidate.email ? ` (${candidate.email})` : ""}${matches ? ": same email" : ""}`
+        };
+      })
+      .sort((a, b) => Number(b.matches) - Number(a.matches))
+      .map(({ label, value }) => ({ label, value }));
+    const externalId = await RetifloLinkModal.open({
+      size: "small",
+      description: "Choose the Salesforce client this RetiFlo client is",
+      clientName: row.name,
+      candidates
+    });
+    if (externalId) {
+      await this.runOnRow(row, "Linking…", () => link({ clientId: row.clientId, externalId }), "Linked", externalId);
+    }
+  }
+
+  /** Runs one call for one row, notes its result against the row, and reloads the list. */
+  async runOnRow(row, label, call, done, resultKey) {
+    this.start(label, 0);
+    try {
+      const outcome = await call();
+      const text = describeOutcome(outcome, done);
+      this.results = { ...this.results, [resultKey || row.key]: { ok: outcome.success, text } };
+      this.toast(outcome.success ? done : "RetiFlo refused", `${row.name}: ${text}`, outcome.success ? "success" : "error");
+    } catch (error) {
+      this.toast("Something went wrong", errorText(error), "error");
+    } finally {
       await this.loadRows();
       this.finish();
     }

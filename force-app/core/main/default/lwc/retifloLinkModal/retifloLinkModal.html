@@ -1,0 +1,35 @@
+<template>
+  <lightning-modal-header label={heading}></lightning-modal-header>
+  <lightning-modal-body>
+    <template lwc:if={hasCandidates}>
+      <p class="slds-var-m-bottom_small">
+        RetiFlo will know this client by the Salesforce record's id from now on. The client's details in RetiFlo are not
+        changed.
+      </p>
+      <lightning-combobox
+        label="Salesforce client"
+        data-id="candidate"
+        placeholder="Choose a client"
+        options={candidates}
+        value={chosen}
+        onchange={handleChoice}
+      ></lightning-combobox>
+    </template>
+    <template lwc:else>
+      <p data-id="none">
+        Every Salesforce client in the list is already in RetiFlo. Add this person in Salesforce first, then link them.
+      </p>
+    </template>
+  </lightning-modal-body>
+  <lightning-modal-footer>
+    <lightning-button label="Cancel" data-id="cancel" onclick={handleCancel}></lightning-button>
+    <lightning-button
+      class="slds-var-m-left_x-small"
+      variant="brand"
+      label="Link"
+      data-id="link"
+      onclick={handleLink}
+      disabled={linkDisabled}
+    ></lightning-button>
+  </lightning-modal-footer>
+</template>

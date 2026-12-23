@@ -1,0 +1,77 @@
+<template>
+  <lightning-modal-header label={heading}></lightning-modal-header>
+  <lightning-modal-body>
+    <template lwc:if={loading}>
+      <div class="slds-is-relative slds-var-p-around_large">
+        <lightning-spinner alternative-text="Reading the client from RetiFlo" size="small"></lightning-spinner>
+      </div>
+    </template>
+
+    <template lwc:if={notice}>
+      <p class="slds-var-m-bottom_small slds-text-color_weak" data-id="notice">{notice}</p>
+    </template>
+
+    <template lwc:if={hasFailures}>
+      <div class="slds-var-m-bottom_small slds-text-color_error" role="alert" data-id="failures">
+        <template for:each={failures} for:item="failure">
+          <p key={failure}>{failure}</p>
+        </template>
+      </div>
+    </template>
+
+    <template lwc:if={showInSync}>
+      <p data-id="in-sync">Salesforce and RetiFlo hold the same details for this client.</p>
+    </template>
+
+    <template for:each={groups} for:item="group">
+      <section key={group.key} class="slds-var-m-bottom_medium" data-group-section={group.key}>
+        <h3 class="slds-text-heading_small slds-var-m-bottom_x-small">{group.label}</h3>
+        <table class="slds-table slds-table_bordered slds-table_cell-buffer" aria-label={group.label}>
+          <thead>
+            <tr>
+              <th scope="col">Detail</th>
+              <th scope="col">Salesforce</th>
+              <th scope="col">RetiFlo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={group.rows} for:item="row">
+              <tr key={row.field} data-field={row.field}>
+                <th scope="row">{row.label}</th>
+                <td>{row.salesforceShown}</td>
+                <td>{row.retifloShown}</td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <lightning-radio-group
+          class="slds-var-m-top_x-small"
+          label="Which is right?"
+          name={group.key}
+          data-group={group.key}
+          options={group.options}
+          value={group.choice}
+          onchange={handleChoice}
+          disabled={applying}
+        ></lightning-radio-group>
+        <template lwc:if={group.pushNote}>
+          <p class="slds-text-color_weak slds-var-m-top_xx-small" data-id="push-note">{group.pushNote}</p>
+        </template>
+        <template lwc:if={group.warning}>
+          <p class="slds-text-color_error slds-var-m-top_xx-small" data-id="warning">{group.warning}</p>
+        </template>
+      </section>
+    </template>
+  </lightning-modal-body>
+  <lightning-modal-footer>
+    <lightning-button label="Close" data-id="cancel" onclick={handleCancel} disabled={applying}></lightning-button>
+    <lightning-button
+      class="slds-var-m-left_x-small"
+      variant="brand"
+      label="Apply choices"
+      data-id="apply"
+      onclick={handleApply}
+      disabled={applyDisabled}
+    ></lightning-button>
+  </lightning-modal-footer>
+</template>
