@@ -265,7 +265,10 @@ private class RetiFloPersonAccountClientSourceTest {
             if (unavailable()) {
                 return;
             }
-            Assert.areEqual(0, new RetiFloContactClientSource().listProfiles(100).size(), 'Person Accounts are not listed as plain Contacts');
+            // The Contact source is deployed separately, so it is reached by name and may be absent.
+            RetiFloClientSource contacts = RetiFloClientSources.active().get('Contact');
+            Integer asContacts = contacts == null ? 0 : contacts.listProfiles(100).size();
+            Assert.areEqual(0, asContacts, 'Person Accounts are not listed as plain Contacts');
         }
     }
 }

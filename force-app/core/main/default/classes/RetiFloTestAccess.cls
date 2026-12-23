@@ -8,6 +8,7 @@
 public class RetiFloTestAccess {
     public static final String CORE = 'RetiFlo_Sync_User';
     public static final String SAMPLE_SOURCES = 'RetiFlo_Sync_Sample_Sources';
+    public static final String HOUSEHOLD_SOURCE = 'RetiFlo_Sync_Household_Source';
 
     /**
      * A permission set granted in @TestSetup takes effect for the running user
@@ -27,10 +28,11 @@ public class RetiFloTestAccess {
     }
 
     /**
-     * Grants the core permission set and the sample client sources' one to the running user.
+     * Grants the core permission set and the sample client sources' ones to the running user.
+     * Each sample source is deployed on its own, so a set that is not in the org is skipped.
      */
     public static void grantAll() {
-        grant(new List<String>{ CORE, SAMPLE_SOURCES });
+        grant(new List<String>{ CORE, SAMPLE_SOURCES, HOUSEHOLD_SOURCE });
     }
 
     /**

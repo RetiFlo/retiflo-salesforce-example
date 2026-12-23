@@ -45,7 +45,7 @@ public with sharing class RetiFloHouseholdClientSource implements RetiFloClientS
     }
 
     /**
-     * @return true when the org has the FSC household objects and the primary-member flag
+     * @return true when the org has the FSC household objects and the primary-member flag, and the running user can read them
      */
     public Boolean isAvailable() {
         Type groupType = Type.forName(GROUP_OBJECT);
@@ -53,8 +53,11 @@ public with sharing class RetiFloHouseholdClientSource implements RetiFloClientS
         if (groupType == null || relationType == null) {
             return false;
         }
-        SObject relation = (SObject) relationType.newInstance();
-        return relation.getSObjectType().getDescribe().fields.getMap().containsKey(PRIMARY_FLAG.toLowerCase());
+        // The org having the model is not enough: the running user needs access to it too
+        // (in core FSC that comes with the FinancialServicesCloudExtension permission set).
+        Schema.DescribeSObjectResult groups = ((SObject) groupType.newInstance()).getSObjectType().getDescribe();
+        Schema.DescribeSObjectResult relations = ((SObject) relationType.newInstance()).getSObjectType().getDescribe();
+        return groups.isAccessible() && relations.isAccessible() && relations.fields.getMap().containsKey(PRIMARY_FLAG.toLowerCase());
     }
 
     /**

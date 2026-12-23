@@ -30,6 +30,12 @@ private class RetiFloHouseholdClientSourceTest {
         return person.Id;
     }
 
+    /** The other sample sources are deployed separately, so they are reached by name and may be absent. */
+    private static Integer countListedBy(String sourceName) {
+        RetiFloClientSource source = RetiFloClientSources.active().get(sourceName);
+        return source == null ? 0 : source.listProfiles(100).size();
+    }
+
     @TestSetup
     static void setupTestData() {
         RetiFloTestAccess.grantAll();
@@ -70,8 +76,13 @@ private class RetiFloHouseholdClientSourceTest {
     @IsTest
     static void shouldAnswerAvailability_WhenAsked() {
         System.runAs(RetiFloTestAccess.me()) {
-            Boolean hasModel = Type.forName('PartyRelationshipGroup') != null;
-            Assert.areEqual(hasModel, new RetiFloHouseholdClientSource().isAvailable(), 'Available exactly where the household model is');
+            Type groupType = Type.forName('PartyRelationshipGroup');
+            Boolean canUseModel = groupType != null && ((SObject) groupType.newInstance()).getSObjectType().getDescribe().isAccessible();
+            Assert.areEqual(
+                canUseModel,
+                new RetiFloHouseholdClientSource().isAvailable(),
+                'Available exactly where the household model is and the user can read it'
+            );
         }
     }
 
@@ -116,8 +127,8 @@ private class RetiFloHouseholdClientSourceTest {
 
             // When
             Test.startTest();
-            Integer asPersonAccounts = HAS_PERSON_ACCOUNTS ? new RetiFloPersonAccountClientSource().listProfiles(100).size() : 0;
-            Integer asContacts = new RetiFloContactClientSource().listProfiles(100).size();
+            Integer asPersonAccounts = countListedBy('PersonAccount');
+            Integer asContacts = countListedBy('Contact');
             Test.stopTest();
 
             // Then

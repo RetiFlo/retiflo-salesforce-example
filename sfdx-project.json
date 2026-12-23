@@ -5,7 +5,16 @@
       "default": true
     },
     {
-      "path": "force-app/adapters"
+      "path": "force-app/adapters/shared"
+    },
+    {
+      "path": "force-app/adapters/contact"
+    },
+    {
+      "path": "force-app/adapters/person-account"
+    },
+    {
+      "path": "force-app/adapters/household"
     }
   ],
   "name": "retiflo-crm-example",
