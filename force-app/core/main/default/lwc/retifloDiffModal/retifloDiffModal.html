@@ -19,6 +19,10 @@
       </div>
     </template>
 
+    <template lwc:if={showNotComparable}>
+      <p data-id="not-comparable">{notComparableText}</p>
+    </template>
+
     <template lwc:if={showInSync}>
       <p data-id="in-sync">Salesforce and RetiFlo hold the same details for this client.</p>
     </template>

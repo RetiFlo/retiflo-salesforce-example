@@ -97,6 +97,18 @@ public with sharing class RetiFloClientProfile {
     }
 
     /**
+     * The advisor this client has as far as RetiFlo is concerned: the one
+     * recorded, else the record's owner. A create sends this, so the comparison
+     * uses it too; otherwise a client with no recorded advisor would differ
+     * from RetiFlo the moment it was created.
+     * @return the recorded advisor email, else the default one; null when there is neither
+     */
+    public String effectiveAdvisorEmail() {
+        String advisor = String.isBlank(this.advisorEmail) ? this.defaultAdvisorEmail : this.advisorEmail;
+        return String.isBlank(advisor) ? null : advisor;
+    }
+
+    /**
      * @param person A person, or null
      * @return "First Last", or null when there is no person
      */
@@ -125,7 +137,7 @@ public with sharing class RetiFloClientProfile {
             PARTNER_LAST_NAME => text(this.partner?.lastName),
             PARTNER_DATE_OF_BIRTH => dateText(this.partner?.dateOfBirth),
             FILING_STATUS => text(this.filingStatus),
-            ADVISOR_EMAIL => text(this.advisorEmail).toLowerCase()
+            ADVISOR_EMAIL => text(effectiveAdvisorEmail()).toLowerCase()
         };
     }
 

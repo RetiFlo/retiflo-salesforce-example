@@ -75,6 +75,38 @@ describe("c-retiflo-diff-modal", () => {
     expect(element.shadowRoot.querySelectorAll("section")).toHaveLength(0);
   });
 
+  it("says there is nothing to compare, not that the two agree, when RetiFlo no longer returns the details", async () => {
+    refreshOne.mockResolvedValue({ success: true, status: "ended", syncState: "Not comparable" });
+    getDifferences.mockResolvedValue([]);
+    const element = await open({ status: "active", syncState: "In sync" });
+
+    expect(find(element, "in-sync")).toBeNull();
+    expect(find(element, "not-comparable").textContent).toBe(
+      "RetiFlo no longer returns this client's details (RetiFlo status: Ended), so there is nothing to compare."
+    );
+  });
+
+  it("does not claim the two agree when the comparison cannot be loaded", async () => {
+    getDifferences.mockRejectedValue({ body: { message: "No access" } });
+    const element = await open();
+
+    expect(find(element, "in-sync")).toBeNull();
+    expect(find(element, "not-comparable")).toBeNull();
+    expect(find(element, "notice").textContent).toBe("The comparison could not be loaded: No access");
+  });
+
+  it("shows filing statuses and yes or no in words", async () => {
+    getDifferences.mockResolvedValue([
+      { field: "hasPartner", label: "Has a partner", salesforceValue: "true", retifloValue: "false" },
+      FILING
+    ]);
+    const element = await open();
+
+    const cells = (field) => [...element.shadowRoot.querySelectorAll(`tr[data-field="${field}"] td`)].map((cell) => cell.textContent);
+    expect(cells("hasPartner")).toEqual(["Yes", "No"]);
+    expect(cells("filingStatus")).toEqual(["Single", "Head of household"]);
+  });
+
   it("offers both directions while RetiFlo can still be changed, except a blank advisor", async () => {
     const element = await open();
 

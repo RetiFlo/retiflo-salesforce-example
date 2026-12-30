@@ -275,7 +275,7 @@ private class RetiFloSyncServiceApplyTest {
     }
 
     @IsTest
-    static void shouldBuildNothing_WhenOnlyABlankAdvisorIsChosen() {
+    static void shouldSendOwnerEmail_WhenAdvisorIsChosenAndNoneIsRecorded() {
         System.runAs(RetiFloTestAccess.me()) {
             // Given
             RetiFloClientProfile profile = new RetiFloFakeClientSource().addCouple(EXTERNAL_ID);
@@ -288,7 +288,69 @@ private class RetiFloSyncServiceApplyTest {
             );
 
             // Then
-            Assert.isNull(request, 'A blank advisor cannot be sent, so there is nothing to send');
+            Assert.areEqual('owner@smithassoc.example', request.advisorEmail, 'The owner is the advisor when none is recorded');
+            Assert.isNull(request.primary, 'Nothing else is sent');
+        }
+    }
+
+    @IsTest
+    static void shouldBuildNothing_WhenAdvisorIsChosenAndThereIsNone() {
+        System.runAs(RetiFloTestAccess.me()) {
+            // Given
+            RetiFloClientProfile profile = new RetiFloFakeClientSource().addCouple(EXTERNAL_ID);
+            profile.advisorEmail = null;
+            profile.defaultAdvisorEmail = null;
+
+            // When
+            RetiFloModels.ClientRequest request = RetiFloSyncService.buildUpdateRequest(
+                profile,
+                new Set<String>{ RetiFloClientProfile.ADVISOR_EMAIL }
+            );
+
+            // Then
+            Assert.isNull(request, 'With no advisor at all there is nothing to send');
+        }
+    }
+
+    @IsTest
+    static void shouldNotDifferOnAdvisor_WhenRetiFloHoldsTheOwnerAndNoneIsRecorded() {
+        System.runAs(RetiFloTestAccess.me()) {
+            // Given: no advisor recorded in Salesforce, and RetiFlo holds the record owner, as a create sends
+            RetiFloFakeClientSource source = salesforceWithCouple();
+            source.profiles.get(EXTERNAL_ID).advisorEmail = null;
+            String body = RetiFloApiMock.clientJson(EXTERNAL_ID, 'created').replace('jay@smithassoc.example', 'Owner@SmithAssoc.example');
+            RetiFloModels.Client client = (RetiFloModels.Client) JSON.deserialize(body, RetiFloModels.Client.class);
+            RetiFloSnapshotStore.store(new List<RetiFloModels.Client>{ client }, System.now());
+
+            // When
+            Test.startTest();
+            List<RetiFloClientDifference> differences = new RetiFloSyncService().differences(EXTERNAL_ID);
+            Test.stopTest();
+
+            // Then
+            Assert.areEqual(0, differences.size(), 'The owner is the advisor Salesforce would send, so the two sides agree');
+        }
+    }
+
+    @IsTest
+    static void shouldUndoEveryWrite_WhenSourceFailsPartWay() {
+        System.runAs(RetiFloTestAccess.me()) {
+            // Given: a source that writes a record and then fails
+            RetiFloFakeClientSource source = salesforceWithCouple();
+            source.failAfterWriting = true;
+            storeCopyNamedChristopher('active');
+
+            // When
+            Test.startTest();
+            RetiFloSyncService.Outcome outcome = new RetiFloSyncService()
+                .pullToSalesforce(EXTERNAL_ID, new Set<String>{ RetiFloClientProfile.PRIMARY_FIRST_NAME });
+            Test.stopTest();
+
+            // Then
+            Assert.isFalse(outcome.success, 'The write is reported as failed');
+            Assert.areEqual(RetiFloSyncException.CODE_SOURCE, outcome.code, 'With the source\'s own code');
+            Assert.areEqual(0, [SELECT COUNT() FROM RetiFlo_Api_Log__c], 'The record written before the failure is undone');
+            Assert.areEqual(1, [SELECT COUNT() FROM RetiFlo_Client__c], 'The stored copy is untouched');
         }
     }
 }

@@ -3,6 +3,13 @@
     <div slot="actions">
       <lightning-button-group>
         <lightning-button
+          label="Reload list"
+          data-id="reload"
+          title="Read the list again from Salesforce and clear earlier results"
+          onclick={handleReload}
+          disabled={busy}
+        ></lightning-button>
+        <lightning-button
           label="Test connection"
           data-id="test-connection"
           onclick={handleTestConnection}
@@ -61,6 +68,9 @@
 
       <template lwc:if={connectionOk}>
         <p class="slds-var-m-top_small slds-text-color_success" data-id="connection">{connectionText}</p>
+      </template>
+      <template lwc:if={rotationWarning}>
+        <p class="slds-var-m-top_xx-small slds-text-color_error" role="alert" data-id="rotation-warning">{rotationWarning}</p>
       </template>
       <template lwc:if={connectionFailed}>
         <p class="slds-var-m-top_small slds-text-color_error" data-id="connection">{connectionText}</p>

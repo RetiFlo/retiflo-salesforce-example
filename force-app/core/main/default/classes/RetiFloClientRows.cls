@@ -53,6 +53,9 @@ public with sharing class RetiFloClientRows {
         /** True while RetiFlo still lets the CRM change the client's identity. */
         @AuraEnabled
         public Boolean identityEditable = false;
+        /** When RetiFlo last sent this client an invitation; null when it never has. */
+        @AuraEnabled
+        public Datetime invitationSentAt;
     }
 
     /**
@@ -98,7 +101,7 @@ public with sharing class RetiFloClientRows {
         Map<String, RetiFlo_Client__c> copies = new Map<String, RetiFlo_Client__c>();
         // Newest first, so the first copy met for an id is its current one.
         for (RetiFlo_Client__c copy : [
-            SELECT Client_Id__c, External_Id__c, Status__c, Sync_State__c, Difference_Count__c, Last_Fetched__c
+            SELECT Client_Id__c, External_Id__c, Status__c, Sync_State__c, Difference_Count__c, Last_Fetched__c, Invitation_Sent_At__c
             FROM RetiFlo_Client__c
             WHERE External_Id__c IN :externalIds AND Sync_State__c != :RetiFloSnapshotStore.STATE_GONE
             WITH USER_MODE
@@ -133,6 +136,7 @@ public with sharing class RetiFloClientRows {
             row.differenceCount = copy.Difference_Count__c?.intValue();
             row.lastFetched = copy.Last_Fetched__c;
             row.identityEditable = RetiFloModels.STATUSES_IDENTITY_EDITABLE.contains(copy.Status__c);
+            row.invitationSentAt = copy.Invitation_Sent_At__c;
         }
         return row;
     }

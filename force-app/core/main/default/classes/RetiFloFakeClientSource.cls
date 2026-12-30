@@ -10,6 +10,8 @@ public class RetiFloFakeClientSource implements RetiFloClientSource {
     /** The fields of each save() call, in order. */
     public List<Set<String>> savedFields = new List<Set<String>>();
     public Boolean available = true;
+    /** Set to make save() write a record and then fail, as a source would that failed part-way. */
+    public Boolean failAfterWriting = false;
 
     /**
      * Makes this source the only registered one for the rest of the test.
@@ -97,6 +99,10 @@ public class RetiFloFakeClientSource implements RetiFloClientSource {
      */
     public void save(RetiFloClientProfile desired, Set<String> fields) {
         this.savedFields.add(fields);
+        if (this.failAfterWriting) {
+            insert new RetiFlo_Api_Log__c(Method__c = 'TEST', Path__c = '/written-before-the-failure');
+            throw RetiFloSyncException.of(RetiFloSyncException.CODE_SOURCE, 'The source failed after writing a record.');
+        }
         RetiFloClientProfile held = this.profiles.get(desired.externalId);
         if (fields.contains(RetiFloClientProfile.PRIMARY_FIRST_NAME)) {
             held.primary.firstName = desired.primary.firstName;

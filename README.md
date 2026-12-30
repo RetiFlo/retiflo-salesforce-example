@@ -1,58 +1,30 @@
-# Salesforce DX Project
+# RetiFlo CRM example for Salesforce
 
-Salesforce DX is a development approach that brings source-driven development, team collaboration, and continuous integration to the Salesforce Platform. Instead of working directly in an org through a web browser, you work with metadata as source files in a local DX project, track changes in version control, and deploy through automated processes.
+RetiFlo is a retirement planning web app with an API for CRM systems. This project is a working example of a Salesforce CRM that uses that API.
 
-This project template gets you started with the tools and structure you need to build Salesforce applications using source control, scratch orgs, and the Salesforce CLI.
+Its RetiFlo Sync screen lists a firm's Salesforce clients. From it, a user can create clients in RetiFlo, see which details differ between the two systems, choose the correct value and apply it to the system that is out of date. A user can also send invitations, withdraw clients, and link clients that were added in RetiFlo to Salesforce records. Salesforce makes every call, and each one is logged.
 
-## Prerequisites
+## What it is not
 
-Before you start, make sure you have:
+This is sample code for a Salesforce admin or developer to deploy, try and adapt. It is not an installable package, and it is not supported production code. It has passed automated tests against mocked responses, and has not yet been run against a live RetiFlo. Try it in a scratch org or sandbox, not in production.
 
-- **Salesforce CLI** - Download from [developer.salesforce.com/tools/salesforcecli](https://developer.salesforce.com/tools/salesforcecli). See [Install Salesforce CLI](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_install_cli.htm) for details.
-- **VS Code with Salesforce Extension Pack** - See [Installation Instructions](https://developer.salesforce.com/docs/platform/sfvscode-extensions/guide/install.html) for details. Includes the Agentforce Vibes extension.
-- **A development org** - Sign up for a free Developer Edition org [here](https://developer.salesforce.com/signup).
-- **Dev Hub enabled** (optional, required to create scratch orgs) - You can enable Dev Hub in your development org under Setup > Dev Hub.  See [Provide Developers Access to Salesforce DX Tools](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_setup_dx_tools.htm).
+## Documentation
 
-## Project Structure
+1. [Trial setup](docs/trial-setup.md): deploy the project, connect it to RetiFlo and load sample clients.
+2. [Walkthrough](docs/walkthrough.md): try each feature, step by step.
+3. [Adapting to your client model](docs/adapting-to-your-client-model.md): use it with the way your firm holds clients.
 
-Your DX project follows this structure:
+## Folder layout
 
-- **`force-app/main/default/`** - Your metadata source files live in this default package directory. You can configure additional package directories in the `sfdx-project.json` file.
-- **`config/`** - Scratch org definitions and project settings
-- **`scripts/`** - Automation scripts for common tasks
-- **`sfdx-project.json`** - Project manifest that defines package directories, namespace, API version, and other project-level settings
+| Folder | Contents |
+| --- | --- |
+| `force-app/core` | The API client, sync logic, screen, app, stored copies, API log and credentials setup |
+| `force-app/adapters/shared` | Contact fields and helper classes used by the samples |
+| `force-app/adapters/contact` | Sample for clients held as Contacts |
+| `force-app/adapters/person-account` | Sample for clients held as Person Accounts |
+| `force-app/adapters/household` | Sample for Financial Services Cloud households (standard data model) |
+| `config` | Scratch org definitions |
+| `scripts/apex` | Scripts that create fictitious sample clients |
+| `docs` | The documents listed above |
 
-See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_ws_config.htm).
-
-## Get Started
-
-Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.
-
-## Common Salesforce CLI Commands
-
-Here are common CLI commands that you'll use the most:
-
-- `sf org login web`: Authorize an org
-- `sf org open`: Open your org in a browser
-- `sf org create scratch`: Create a scratch org
-- `sf project deploy start`: Deploy metadata to your org
-- `sf project retrieve start`: Retrieve metadata from your org
-- `sf template generate <artifact>`: Scaffold new components, such as Apex classes and triggers, LWC components, Lightning apps, and more
-- `sf apex <command>`: Run Apex tests, run anonymous Apex blocks, and view logs
-- `sf data <command>`: Work with test data
-- `sf alias <command>`: Manage org aliases
-- `sf config <command>`: Configure CLI settings
-
-## Use Agentforce Vibes to Build Lightning Apps
-
-Transform your ideas into custom Lightning apps that extend CRM workflows directly in Lightning Experience. Through natural conversations with Agentforce Vibes, implement custom objects and fields, complex business logic, and dynamic UI components. See [Build a Lightning App Using Agentforce Vibes](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/lexapp-overview.html).
-
-## Additional Resources
-
-- [Agentforce Vibes Developer Guide](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/einstein-overview.html)
-- [Salesforce CLI Installation Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_intro.htm)
-- [Salesforce DX Developer Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/)
-- [Salesforce CLI Command Reference](https://developer.salesforce.com/docs/atlas.en-us.sfdx_cli_reference.meta/sfdx_cli_reference/)
-- [Salesforce CLI Plugin Development Guide](https://developer.salesforce.com/docs/platform/salesforce-cli-plugin/guide/conceptual-overview.html)
-- [Salesforce VS Code Extensions Documentation](https://developer.salesforce.com/tools/vscode/)
-
+Deploy `core`, `shared` and the folder for your own model. The RetiFlo API key is entered in Salesforce Setup and must never be stored in this project.

@@ -9,6 +9,10 @@ if (Database.countQuery('SELECT COUNT() FROM Account WHERE IsPersonAccount = tru
     System.debug('Sample Person Accounts already exist; nothing was created.');
     return;
 }
+// The advisor to record on every sample client: the email an advisor of the firm signs in to RetiFlo
+// with. Leave null to send each record owner's email instead, which RetiFlo may not recognize.
+String ADVISOR_EMAIL = null;
+
 Id personRecordType = Database.query(
     'SELECT Id FROM RecordType WHERE SobjectType = \'Account\' AND IsPersonType = true AND IsActive = true LIMIT 1'
 )[0].Id;
@@ -42,6 +46,7 @@ for (List<String> row : people) {
         primary.put('PersonMailingState', row[3]);
     }
     primary.put('RetiFlo_Filing_Status__pc', row[4]);
+    primary.put('RetiFlo_Advisor_Email__pc', ADVISOR_EMAIL);
     primaries.add(primary);
     Account partner;
     if (row[5] != null) {

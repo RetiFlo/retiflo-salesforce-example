@@ -9,11 +9,16 @@ if (![SELECT Id FROM Account WHERE Name = :MARKER LIMIT 1].isEmpty()) {
     System.debug('Sample households already exist; nothing was created.');
     return;
 }
+// The advisor to record on every sample client: the email an advisor of the firm signs in to RetiFlo
+// with. Leave null to send each record owner's email instead, which RetiFlo may not recognize.
+String ADVISOR_EMAIL = null;
+
 Id personRecordType = Database.query(
     'SELECT Id FROM RecordType WHERE SobjectType = \'Account\' AND IsPersonType = true AND IsActive = true LIMIT 1'
 )[0].Id;
 Schema.SObjectType groupType = ((SObject) Type.forName('PartyRelationshipGroup').newInstance()).getSObjectType();
 Schema.SObjectType relationType = ((SObject) Type.forName('AccountContactRelation').newInstance()).getSObjectType();
+Boolean statePicklists = Schema.SObjectType.Account.fields.getMap().containsKey('personmailingstatecode');
 
 // household name, filing status, then members as "First|Last|date of birth|state|role"; the role is
 // Primary, Spouse or Other. A household's first Primary member is its primary person.
@@ -30,7 +35,7 @@ List<List<String>> households = new List<List<String>>{
 
 List<Account> householdAccounts = new List<Account>();
 for (List<String> row : households) {
-    householdAccounts.add(new Account(Name = row[0], RetiFlo_Filing_Status__c = row[1]));
+    householdAccounts.add(new Account(Name = row[0], RetiFlo_Filing_Status__c = row[1], RetiFlo_Advisor_Email__c = ADVISOR_EMAIL));
 }
 insert householdAccounts;
 
@@ -52,7 +57,12 @@ for (Integer h = 0; h < households.size(); h++) {
         person.put('LastName', member[1]);
         person.put('PersonEmail', (member[0] + '.' + member[1]).toLowerCase() + '@example.com');
         person.put('PersonBirthdate', Date.valueOf(member[2]));
-        person.put('PersonMailingState', member[3]);
+        if (statePicklists) {
+            person.put('PersonMailingCountryCode', 'US');
+            person.put('PersonMailingStateCode', member[3]);
+        } else {
+            person.put('PersonMailingState', member[3]);
+        }
         people.add(person);
         householdOfPerson.add(h);
         roleOfPerson.add(member[4]);

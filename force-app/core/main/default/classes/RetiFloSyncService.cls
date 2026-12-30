@@ -7,6 +7,11 @@
  * to show, and returning it (rather than throwing) lets the transaction commit,
  * so the trail of API calls is kept even when RetiFlo said no. Each operation
  * makes its callout before any DML and flushes the call log last.
+ *
+ * Two rules keep a failure from leaving things half done. What RetiFlo has done
+ * stands: if its answer cannot be copied here afterwards, the operation still
+ * succeeded and says so with a warning. What Salesforce was asked to write is
+ * all or nothing: if any part of it fails, every part is undone.
  */
 @SuppressWarnings('PMD.AvoidCatchingGenericException, PMD.CyclomaticComplexity')
 public with sharing class RetiFloSyncService {
@@ -14,6 +19,8 @@ public with sharing class RetiFloSyncService {
     public static final String CODE_UNEXPECTED = 'unexpected_error';
     /** Nothing was chosen to send. */
     public static final String CODE_NOTHING_TO_DO = 'nothing_chosen';
+    /** A warning: RetiFlo did what was asked, but the copy of its answer could not be saved here. */
+    public static final String CODE_COPY_NOT_SAVED = 'copy_not_saved';
     private static final Integer PAGE_SIZE = 200;
 
     /** What an operation did, in a shape the sync screen can show. */
@@ -256,6 +263,7 @@ public with sharing class RetiFloSyncService {
      */
     public Outcome pullToSalesforce(String externalId, Set<String> fields) {
         Outcome outcome = begin(externalId);
+        Savepoint beforeWriting = null;
         try {
             if (fields == null || fields.isEmpty()) {
                 throw RetiFloSyncException.of(CODE_NOTHING_TO_DO, 'No field was chosen to write to Salesforce.');
@@ -270,10 +278,15 @@ public with sharing class RetiFloSyncService {
                 );
             }
             desired.externalId = externalId;
+            // A source may write several records (a person, a partner, a household); a failure part-way undoes them all.
+            beforeWriting = Database.setSavepoint();
             RetiFloClientSources.named(salesforceSide.sourceName).save(desired, fields);
             List<RetiFlo_Client__c> updated = RetiFloSnapshotStore.reassess(new Set<String>{ externalId });
             describe(outcome, updated.isEmpty() ? snapshot : updated[0]);
         } catch (Exception e) {
+            if (beforeWriting != null) {
+                Database.rollback(beforeWriting);
+            }
             fail(outcome, e);
         }
         return outcome;
@@ -346,8 +359,7 @@ public with sharing class RetiFloSyncService {
         request.filingStatus = profile.filingStatus;
         request.hasPartner = profile.partner != null;
         request.partner = partnerForRequest(profile.partner);
-        String advisor = String.isBlank(profile.advisorEmail) ? profile.defaultAdvisorEmail : profile.advisorEmail;
-        request.advisorEmail = String.isBlank(advisor) ? null : advisor;
+        request.advisorEmail = profile.effectiveAdvisorEmail();
         return request;
     }
 
@@ -373,8 +385,8 @@ public with sharing class RetiFloSyncService {
             request.filingStatus = profile.filingStatus;
             sendsSomething = true;
         }
-        if (chosen.contains(RetiFloClientProfile.ADVISOR_EMAIL) && String.isNotBlank(profile.advisorEmail)) {
-            request.advisorEmail = profile.advisorEmail;
+        if (chosen.contains(RetiFloClientProfile.ADVISOR_EMAIL) && profile.effectiveAdvisorEmail() != null) {
+            request.advisorEmail = profile.effectiveAdvisorEmail();
             sendsSomething = true;
         }
         return sendsSomething ? request : null;
@@ -408,12 +420,25 @@ public with sharing class RetiFloSyncService {
     }
 
     private static void succeed(Outcome outcome, RetiFloModels.Client client) {
-        List<RetiFlo_Client__c> stored = RetiFloSnapshotStore.store(new List<RetiFloModels.Client>{ client }, System.now());
-        describe(outcome, stored[0]);
+        // RetiFlo has done what was asked, and that stands whatever happens to the copy kept here.
+        outcome.clientId = client.clientId;
+        outcome.status = client.status;
         outcome.result = client.outcome;
         outcome.replay = client.idempotentReplay == true;
         for (RetiFloModels.Warning warning : client.warnings ?? new List<RetiFloModels.Warning>()) {
             outcome.warnings.add(warning.code + ': ' + warning.message);
+        }
+        Savepoint beforeCopying = Database.setSavepoint();
+        try {
+            describe(outcome, RetiFloSnapshotStore.store(new List<RetiFloModels.Client>{ client }, System.now())[0]);
+        } catch (Exception e) {
+            Database.rollback(beforeCopying);
+            outcome.warnings.add(
+                CODE_COPY_NOT_SAVED +
+                    ': RetiFlo did this, but its answer could not be copied to Salesforce (' +
+                    e.getMessage() +
+                    '). Use Refresh from RetiFlo to read it again.'
+            );
         }
     }
 

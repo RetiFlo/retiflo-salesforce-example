@@ -8,6 +8,10 @@ if (![SELECT Id FROM Account WHERE Name = :SAMPLE_ACCOUNT LIMIT 1].isEmpty()) {
     System.debug('Sample clients already exist; nothing was created.');
     return;
 }
+// The advisor to record on every sample client: the email an advisor of the firm signs in to RetiFlo
+// with. Leave null to send each record owner's email instead, which RetiFlo may not recognize.
+String ADVISOR_EMAIL = null;
+
 Account sample = new Account(Name = SAMPLE_ACCOUNT);
 insert sample;
 
@@ -39,7 +43,8 @@ for (List<String> row : people) {
         LastName = row[1],
         Email = (row[0] + '.' + row[1]).toLowerCase() + '@example.com',
         Birthdate = row[2] == null ? null : Date.valueOf(row[2]),
-        RetiFlo_Filing_Status__c = row[4]
+        RetiFlo_Filing_Status__c = row[4],
+        RetiFlo_Advisor_Email__c = ADVISOR_EMAIL
     );
     if (statePicklists && row[3].length() == 2) {
         primary.put('MailingCountryCode', 'US');

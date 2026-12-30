@@ -4,6 +4,7 @@ import refreshOne from "@salesforce/apex/RetiFloSyncController.refreshOne";
 import getDifferences from "@salesforce/apex/RetiFloSyncController.getDifferences";
 import pushToRetiFlo from "@salesforce/apex/RetiFloSyncController.pushToRetiFlo";
 import pullToSalesforce from "@salesforce/apex/RetiFloSyncController.pullToSalesforce";
+import { statusLabel, valueLabel } from "c/retifloFormat";
 
 const KEEP = "keep";
 const USE_SALESFORCE = "salesforce";
@@ -36,13 +37,11 @@ const GROUPS = [
 const STATUSES_IDENTITY_EDITABLE = ["created", "invited", "expired", "provisioned"];
 // Statuses with an open invitation or claim link that a change of email voids.
 const STATUSES_WITH_OPEN_LINK = ["invited", "provisioned"];
+// The sync state of a client whose details RetiFlo no longer returns.
+const NOT_COMPARABLE = "Not comparable";
 
 function errorText(error) {
   return error?.body?.message || error?.message || "Something went wrong.";
-}
-
-function show(value) {
-  return value === "" || value === null || value === undefined ? "(blank)" : value;
 }
 
 function describeFailure(outcome) {
@@ -59,6 +58,8 @@ export default class RetifloDiffModal extends LightningModal {
   @api status;
   /** True while RetiFlo still lets the CRM change the client's identity. */
   @api identityEditable;
+  /** The client's sync state when the dialog opened. */
+  @api syncState;
 
   loading = true;
   applying = false;
@@ -69,6 +70,10 @@ export default class RetifloDiffModal extends LightningModal {
   changed = false;
   /** The status RetiFlo returned when the dialog read the client; undefined when that read failed. */
   currentStatus;
+  /** The sync state after the dialog read the client; undefined when that read failed. */
+  currentSyncState;
+  /** True when the comparison itself could not be loaded, so nothing is known about the two sides. */
+  loadFailed = false;
 
   connectedCallback() {
     this.load(true);
@@ -84,8 +89,22 @@ export default class RetifloDiffModal extends LightningModal {
     return this.groups.length > 0;
   }
 
+  /** True when there is nothing to compare, which is not the same as the two sides agreeing. */
+  get showNotComparable() {
+    return !this.loading && !this.loadFailed && (this.currentSyncState || this.syncState) === NOT_COMPARABLE;
+  }
+
+  get notComparableText() {
+    const status = this.currentStatus || this.status;
+    return (
+      "RetiFlo no longer returns this client's details" +
+      (status ? ` (RetiFlo status: ${statusLabel(status)})` : "") +
+      ", so there is nothing to compare."
+    );
+  }
+
   get showInSync() {
-    return !this.loading && !this.hasGroups;
+    return !this.loading && !this.loadFailed && !this.showNotComparable && !this.hasGroups;
   }
 
   get hasFailures() {
@@ -111,14 +130,17 @@ export default class RetifloDiffModal extends LightningModal {
         const refreshed = await refreshOne({ externalId: this.externalId });
         if (refreshed.success) {
           this.currentStatus = refreshed.status;
+          this.currentSyncState = refreshed.syncState;
         } else {
           this.notice = `Could not read the client from RetiFlo (${describeFailure(refreshed)}). Showing the last copy read.`;
         }
       }
       const differences = await getDifferences({ externalId: this.externalId });
       this.groups = this.buildGroups(differences);
+      this.loadFailed = false;
     } catch (error) {
-      this.notice = errorText(error);
+      this.notice = `The comparison could not be loaded: ${errorText(error)}`;
+      this.loadFailed = true;
       this.groups = [];
     } finally {
       this.loading = false;
@@ -131,8 +153,8 @@ export default class RetifloDiffModal extends LightningModal {
         .filter((difference) => group.fields.includes(difference.field))
         .map((difference) => ({
           ...difference,
-          salesforceShown: show(difference.salesforceValue),
-          retifloShown: show(difference.retifloValue)
+          salesforceShown: valueLabel(difference.field, difference.salesforceValue),
+          retifloShown: valueLabel(difference.field, difference.retifloValue)
         }));
       if (rows.length === 0) {
         return null;

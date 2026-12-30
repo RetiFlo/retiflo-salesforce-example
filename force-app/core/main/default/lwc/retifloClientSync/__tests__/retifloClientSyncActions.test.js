@@ -88,6 +88,38 @@ describe("c-retiflo-client-sync row actions", () => {
     expect(actionsFor(element, APP_CLIENT)).toEqual(["link"]);
   });
 
+  it("offers to send an invitation again only to a client who was sent one", async () => {
+    const element = await mount(toasts);
+    const columns = table(element).columns;
+    const inviteLabel = (row) => {
+      let offered;
+      columns[columns.length - 1].typeAttributes.rowActions(row, (actions) => {
+        offered = actions;
+      });
+      return offered.find((action) => action.name === "invite").label;
+    };
+
+    expect(inviteLabel(HANDS_OFF)).toBe("Send invitation…");
+    expect(inviteLabel({ ...HANDS_OFF, invitationSentAt: "2026-12-01T15:04:06.000Z" })).toBe("Send invitation again…");
+    expect(inviteLabel({ ...INVITED, invitationSentAt: "2026-12-01T15:04:06.000Z" })).toBe("Send invitation again…");
+  });
+
+  it("shows the result of the latest action only, and clears it when the list is reloaded", async () => {
+    refreshOne.mockResolvedValue({ success: true, status: "active" });
+    const element = await mount(toasts);
+    const note = (key) => table(element).data.find((row) => row.key === key).note;
+
+    await act(element, "refresh", INVITED);
+    await act(element, "refresh", HELD);
+    expect(note("003C")).toBeUndefined();
+    expect(note("003B")).toBe("Read; RetiFlo status: Active");
+
+    element.shadowRoot.querySelector('[data-id="reload"]').click();
+    await flush();
+    expect(note("003B")).toBeUndefined();
+    expect(getRows).toHaveBeenCalledTimes(4);
+  });
+
   it("opens the compare dialog for the row and reloads the list afterwards", async () => {
     RetifloDiffModal.open.mockResolvedValue({ changed: true });
     const element = await mount(toasts);
@@ -108,7 +140,7 @@ describe("c-retiflo-client-sync row actions", () => {
     await act(element, "refresh", INVITED);
 
     expect(refreshOne).toHaveBeenCalledWith({ externalId: "003C" });
-    expect(table(element).data.find((row) => row.key === "003C").note).toBe("Read; status active");
+    expect(table(element).data.find((row) => row.key === "003C").note).toBe("Read; RetiFlo status: Active");
   });
 
   it("sends an invitation only after it is confirmed", async () => {

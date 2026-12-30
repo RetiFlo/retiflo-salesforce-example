@@ -412,4 +412,30 @@ private class RetiFloSyncServiceTest {
             Assert.areEqual(0, mock.requests.size(), 'RetiFlo is not called');
         }
     }
+
+    @IsTest
+    static void shouldSucceedWithWarning_WhenCopyCannotBeSaved() {
+        System.runAs(RetiFloTestAccess.me()) {
+            // Given: RetiFlo creates the client, but its id is too long for the copy's key field, so the copy fails
+            salesforceWithCouple();
+            String longId = CLIENT_ID + '-and-more-characters-than-the-field-holds';
+            new RetiFloApiMock()
+                .answer(201, RetiFloApiMock.clientJson(EXTERNAL_ID, 'created').replace(CLIENT_ID, longId).removeEnd('}') + ',"outcome":"created"}')
+                .install();
+
+            // When
+            Test.startTest();
+            RetiFloSyncService.Outcome outcome = new RetiFloSyncService().create(EXTERNAL_ID, RetiFloModels.MODE_CREATED, KEY);
+            Test.stopTest();
+
+            // Then
+            Assert.isTrue(outcome.success, 'RetiFlo created the client, so the create succeeded: ' + outcome.message);
+            Assert.areEqual('created', outcome.status, 'The status RetiFlo returned is reported');
+            Assert.areEqual(longId, outcome.clientId, 'RetiFlo\'s id is reported');
+            Assert.areEqual(1, outcome.warnings.size(), 'One warning is given');
+            Assert.isTrue(outcome.warnings[0].startsWith(RetiFloSyncService.CODE_COPY_NOT_SAVED), 'It says the copy was not saved');
+            Assert.areEqual(0, [SELECT COUNT() FROM RetiFlo_Client__c], 'No copy was stored');
+            Assert.areEqual(1, [SELECT COUNT() FROM RetiFlo_Api_Log__c], 'The call is still logged');
+        }
+    }
 }

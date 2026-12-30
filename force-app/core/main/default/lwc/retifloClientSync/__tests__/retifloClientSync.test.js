@@ -88,7 +88,7 @@ describe("c-retiflo-client-sync", () => {
     const data = table(element).data;
     expect(data).toHaveLength(4);
     expect(data[0].statusLabel).toBe("Not in RetiFlo");
-    expect(data[1].statusLabel).toBe("invited");
+    expect(data[1].statusLabel).toBe("Invited");
     expect(data[1].syncLabel).toBe("Differences (2)");
     expect(data[1].filingLabel).toBe("Married filing jointly");
     expect(data[2].note).toBe("The primary person needs a date of birth.");
@@ -129,6 +129,28 @@ describe("c-retiflo-client-sync", () => {
 
     expect(find(element, "connection").textContent).toContain("Connected to Smith Associates");
     expect(find(element, "connection").textContent).toContain("500 creates a day");
+    expect(find(element, "rotation-warning")).toBeNull();
+  });
+
+  it("warns when the key was rotated and its predecessor is about to stop", async () => {
+    testConnection.mockResolvedValue({
+      success: true,
+      firmName: "Smith Associates",
+      credentialName: "Salesforce",
+      scopes: ["clients:read", "clients:write"],
+      requestsPerMinute: 60,
+      createsPerDay: 500,
+      rotatesAt: "2026-12-31T15:00:00.000Z"
+    });
+    const element = await mount();
+
+    find(element, "test-connection").click();
+    await flush();
+
+    const warning = find(element, "rotation-warning").textContent;
+    expect(warning).toContain("The previous key stops working on ");
+    expect(warning).toContain("2026");
+    expect(warning).toContain("enter the new one in Setup");
   });
 
   it("shows the refusal when the connection test fails", async () => {
@@ -177,7 +199,7 @@ describe("c-retiflo-client-sync", () => {
     expect(first.idempotencyKey.length).toBeLessThanOrEqual(128);
 
     const data = table(element).data;
-    expect(data[0].note).toBe("Created; status created");
+    expect(data[0].note).toBe("Created; RetiFlo status: Created (held)");
     expect(data[2].note).toBe("salesforce_client_incomplete: The primary person needs a date of birth.");
     expect(toasts[toasts.length - 1].message).toBe("1 created, 1 not created.");
     expect(toasts[toasts.length - 1].variant).toBe("warning");
@@ -243,7 +265,7 @@ describe("c-retiflo-client-sync", () => {
 
       expect(createClient).toHaveBeenCalledTimes(2);
       expect(createClient.mock.calls[1][0].idempotencyKey).toBe(createClient.mock.calls[0][0].idempotencyKey);
-      expect(table(element).data[0].note).toBe("Already created (replay); status created");
+      expect(table(element).data[0].note).toBe("Already created (replay); RetiFlo status: Created (held)");
     } finally {
       jest.useRealTimers();
     }

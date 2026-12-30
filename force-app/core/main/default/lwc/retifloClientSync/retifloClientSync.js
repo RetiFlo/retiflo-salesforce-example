@@ -13,6 +13,7 @@ import link from "@salesforce/apex/RetiFloSyncController.link";
 import LightningConfirm from "lightning/confirm";
 import RetifloDiffModal from "c/retifloDiffModal";
 import RetifloLinkModal from "c/retifloLinkModal";
+import { filingLabel, statusLabel } from "c/retifloFormat";
 
 const ALL_SOURCES = "All";
 
@@ -21,14 +22,6 @@ const MODES = [
   { label: "Hands-off: advisor works the plan", value: "hands_off" },
   { label: "Invite: email the client now", value: "invite" }
 ];
-
-const FILING_LABELS = {
-  single: "Single",
-  married_filing_jointly: "Married filing jointly",
-  married_filing_separately: "Married filing separately",
-  head_of_household: "Head of household",
-  qualifying_surviving_spouse: "Qualifying surviving spouse"
-};
 
 const COLUMNS = [
   { label: "Client", fieldName: "name" },
@@ -90,7 +83,7 @@ function describeOutcome(outcome, done = "Created") {
     } else {
       parts.push(outcome.result === "reopened" ? "Reopened" : done);
     }
-    parts.push(`status ${outcome.status}`);
+    parts.push(`RetiFlo status: ${statusLabel(outcome.status)}`);
     (outcome.warnings || []).forEach((warning) => parts.push(`warning ${warning}`));
     return parts.join("; ");
   }
@@ -191,6 +184,22 @@ export default class RetifloClientSync extends LightningElement {
     );
   }
 
+  /**
+   * RetiFlo gives the same time whichever key called, the previous one or its
+   * replacement, so the warning cannot say which of them Salesforce holds.
+   */
+  get rotationWarning() {
+    const c = this.connection;
+    if (!c || !c.success || !c.rotatesAt) {
+      return "";
+    }
+    const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(c.rotatesAt));
+    return (
+      `This key was rotated in RetiFlo. The previous key stops working on ${when}. ` +
+      "If Salesforce still holds the previous key, enter the new one in Setup before then."
+    );
+  }
+
   // ---------- loading ----------
 
   async loadSources() {
@@ -223,8 +232,8 @@ export default class RetifloClientSync extends LightningElement {
       : "";
     return {
       ...row,
-      filingLabel: FILING_LABELS[row.filingStatus] || row.filingStatus,
-      statusLabel: row.inRetiFlo ? row.retifloStatus : "Not in RetiFlo",
+      filingLabel: filingLabel(row.filingStatus),
+      statusLabel: row.inRetiFlo ? statusLabel(row.retifloStatus) : "Not in RetiFlo",
       syncLabel: sync,
       note: result ? result.text : row.issues,
       noteClass: result ? (result.ok ? "slds-text-color_success" : "slds-text-color_error") : "slds-text-color_weak"
@@ -251,6 +260,17 @@ export default class RetifloClientSync extends LightningElement {
     this.selectedKeys = event.detail.selectedRows.map((row) => row.key);
   }
 
+  /** Reads the list again as Salesforce holds it now, and clears the results of earlier actions. */
+  async handleReload() {
+    this.start("Reading the list…", 0);
+    this.results = {};
+    try {
+      await this.loadRows();
+    } finally {
+      this.finish();
+    }
+  }
+
   async handleTestConnection() {
     this.start("Testing the connection…", 0);
     try {
@@ -262,6 +282,7 @@ export default class RetifloClientSync extends LightningElement {
 
   async handleRefresh() {
     this.start("Reading clients from RetiFlo…", 0);
+    this.results = {};
     try {
       let cursor = null;
       let startedAt = null;
@@ -301,6 +322,8 @@ export default class RetifloClientSync extends LightningElement {
       return;
     }
     this.start(`Creating 0 of ${targets.length}…`, targets.length);
+    // The last column shows the results of the latest action only; rows it did not touch show their current issues.
+    this.results = {};
     let created = 0;
     let failed = 0;
     let stoppedBy;
@@ -354,7 +377,8 @@ export default class RetifloClientSync extends LightningElement {
       actions.push({ label: "Compare and apply…", name: "compare" });
       actions.push({ label: "Read again from RetiFlo", name: "refresh" });
       if (INVITABLE.includes(row.retifloStatus)) {
-        actions.push({ label: row.retifloStatus === "created" ? "Send invitation…" : "Send invitation again…", name: "invite" });
+        // "Again" only when one was sent: a hands-off client may never have been invited.
+        actions.push({ label: row.invitationSentAt ? "Send invitation again…" : "Send invitation…", name: "invite" });
       }
       if (WITHDRAWABLE.includes(row.retifloStatus)) {
         actions.push({ label: "Withdraw…", name: "withdraw" });
@@ -370,6 +394,10 @@ export default class RetifloClientSync extends LightningElement {
 
   async handleRowAction(event) {
     const row = event.detail.row;
+    if (this.busy) {
+      // A batch or another row's action is still running.
+      return;
+    }
     switch (event.detail.action.name) {
       case "compare":
         await this.compare(row);
@@ -397,12 +425,11 @@ export default class RetifloClientSync extends LightningElement {
       externalId: row.externalId,
       clientName: row.name,
       status: row.retifloStatus,
+      syncState: row.syncState,
       identityEditable: row.identityEditable
     });
     // The dialog reads the client from RetiFlo when it opens, so the list is reloaded either way.
-    if (result && result.changed) {
-      this.results = { ...this.results, [row.key]: { ok: true, text: "Choices applied" } };
-    }
+    this.results = result && result.changed ? { [row.key]: { ok: true, text: "Choices applied" } } : {};
     await this.loadRows();
   }
 
@@ -459,7 +486,7 @@ export default class RetifloClientSync extends LightningElement {
     try {
       const outcome = await call();
       const text = describeOutcome(outcome, done);
-      this.results = { ...this.results, [resultKey || row.key]: { ok: outcome.success, text } };
+      this.results = { [resultKey || row.key]: { ok: outcome.success, text } };
       this.toast(outcome.success ? done : "RetiFlo refused", `${row.name}: ${text}`, outcome.success ? "success" : "error");
     } catch (error) {
       this.toast("Something went wrong", errorText(error), "error");
