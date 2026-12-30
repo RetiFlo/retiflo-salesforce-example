@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Identity_Readable__c</fullName>
+    <description>False when RetiFlo returned no identity (the engagement has ended), so there is nothing to compare.</description>
+    <defaultValue>false</defaultValue>
+    <label>Identity Readable</label>
+    <type>Checkbox</type>
+</CustomField>

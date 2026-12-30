@@ -1,0 +1,24 @@
+{
+  "packageDirectories": [
+    {
+      "path": "force-app/core",
+      "default": true
+    },
+    {
+      "path": "force-app/adapters/shared"
+    },
+    {
+      "path": "force-app/adapters/contact"
+    },
+    {
+      "path": "force-app/adapters/person-account"
+    },
+    {
+      "path": "force-app/adapters/household"
+    }
+  ],
+  "name": "retiflo-salesforce-example",
+  "namespace": "",
+  "sfdcLoginUrl": "https://login.salesforce.com",
+  "sourceApiVersion": "68.0"
+}
