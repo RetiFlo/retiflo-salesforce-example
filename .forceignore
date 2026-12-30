@@ -12,3 +12,9 @@ package.xml
 **/__tests__/**
 
 node_modules/
+
+# Created and changed by Salesforce in the org, not part of this project
+**/digitalExperiences/**
+**/*.digitalExperience-meta.xml
+**/profiles/**
+**/*.profile-meta.xml
