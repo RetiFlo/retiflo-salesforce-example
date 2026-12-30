@@ -132,7 +132,7 @@ describe("c-retiflo-client-sync", () => {
     expect(find(element, "rotation-warning")).toBeNull();
   });
 
-  it("warns when the key was rotated and its predecessor is about to stop", async () => {
+  it("warns when the key Salesforce holds was rotated and is about to stop", async () => {
     testConnection.mockResolvedValue({
       success: true,
       firmName: "Smith Associates",
@@ -148,9 +148,9 @@ describe("c-retiflo-client-sync", () => {
     await flush();
 
     const warning = find(element, "rotation-warning").textContent;
-    expect(warning).toContain("The previous key stops working on ");
+    expect(warning).toContain("The key Salesforce holds was rotated in RetiFlo and stops working on ");
     expect(warning).toContain("2026");
-    expect(warning).toContain("enter the new one in Setup");
+    expect(warning).toContain("Enter the new key in Setup");
   });
 
   it("shows the refusal when the connection test fails", async () => {

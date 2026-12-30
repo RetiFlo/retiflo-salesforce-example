@@ -206,7 +206,7 @@ Both actions are in the **⋯** menu on the key's row in RetiFlo.
 - **Rotate** replaces a key that is lost or due for a change. RetiFlo shows the new key once. Paste it over the old value in Salesforce. The old key keeps working for a grace period, typically 24 hours, and **State** shows when it stops. Rotating again within that period ends the older key at once.
 - **Revoke** ends a key immediately. Its row stays in the list as a record.
 
-A key does not expire by age. It works until the lead advisor rotates or revokes it. RetiFlo sends no email or notice when a rotated key is about to stop, so the RetiFlo Sync screen warns you instead. During the grace period, **Test connection** adds a red line that begins `This key was rotated in RetiFlo.` and gives the time the previous key stops working. RetiFlo reports the same time whichever of the two keys Salesforce holds, so the line also appears after you have entered the new key, until the grace period ends.
+A key does not expire by age. It works until the lead advisor rotates or revokes it. RetiFlo sends no email or notice when a rotated key is about to stop, so the RetiFlo Sync screen warns you instead. While Salesforce still holds a key that has been rotated, **Test connection** adds a red line that begins `The key Salesforce holds was rotated in RetiFlo` and gives the time it stops working. The line goes away once you have entered the new key.
 
 ## 8. Load the sample clients
 
@@ -294,7 +294,7 @@ A failed test shows a red line that begins `Connection failed:`, followed by a c
 | `response_unreadable: RetiFlo answered HTTP <n> with a body that could not be read.` | The host answered with something other than the API, such as a web page | Check step 6 |
 | `credential_missing` or `credential_invalid` | RetiFlo received no key, or one it does not accept | In Salesforce, check that the parameter name is `ApiKey` and that the value begins with `rfk_`, with no `Bearer` and no extra spaces. In RetiFlo, check that the key's **State** does not read `Revoked` and that a rotated key's grace period has not passed. If the key is lost, rotate it as described in step 7 |
 | `scope_missing` | The key lacks a scope that the call needs. This is not expected, because every key gets both | Check the scopes that Test connection shows, then contact RetiFlo |
-| `firm_inactive` | The firm's RetiFlo subscription is not in force | Put the subscription in force, then test again |
+| `firm_inactive` | The firm's RetiFlo subscription is not in force, or the firm is closed | For an open firm, the lead advisor fixes its billing in RetiFlo. Then test again |
 | `rate_limited` | The key made too many calls in the last minute | Wait a minute, then try again. When creating clients, the screen waits and tries once more by itself if RetiFlo asks for 90 seconds or less |
 | **Systems that add clients for you** does not let you issue a key or see the firm's keys | You are not signed in to RetiFlo as the firm's lead advisor | Ask the lead advisor to issue the key |
 | RetiFlo Sync is not in the App Launcher | `RetiFlo_Sync_User` is not assigned | Repeat step 5, then reload the browser page |

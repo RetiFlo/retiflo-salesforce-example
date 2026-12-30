@@ -185,8 +185,8 @@ export default class RetifloClientSync extends LightningElement {
   }
 
   /**
-   * RetiFlo gives the same time whichever key called, the previous one or its
-   * replacement, so the warning cannot say which of them Salesforce holds.
+   * RetiFlo returns this time only to the key that was rotated out, so its
+   * presence means the key Salesforce holds is the one about to stop.
    */
   get rotationWarning() {
     const c = this.connection;
@@ -195,8 +195,8 @@ export default class RetifloClientSync extends LightningElement {
     }
     const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(c.rotatesAt));
     return (
-      `This key was rotated in RetiFlo. The previous key stops working on ${when}. ` +
-      "If Salesforce still holds the previous key, enter the new one in Setup before then."
+      `The key Salesforce holds was rotated in RetiFlo and stops working on ${when}. ` +
+      "Enter the new key in Setup before then."
     );
   }
 
