@@ -17,7 +17,7 @@
       "path": "force-app/adapters/household"
     }
   ],
-  "name": "retiflo-crm-example",
+  "name": "retiflo-salesforce-example",
   "namespace": "",
   "sfdcLoginUrl": "https://login.salesforce.com",
   "sourceApiVersion": "68.0"
