@@ -10,7 +10,7 @@ This is sample code for a Salesforce admin or developer to deploy, try and adapt
 
 ## Documentation
 
-1. [Trial setup](docs/trial-setup.md): deploy the project, connect it to RetiFlo and load sample clients.
+1. [Trial setup](docs/trial-setup.md): get the code, deploy the project, connect it to RetiFlo and load sample clients.
 2. [Walkthrough](docs/walkthrough.md): try each feature, step by step.
 3. [Adapting to your client model](docs/adapting-to-your-client-model.md): use it with the way your firm holds clients.
 
@@ -28,3 +28,7 @@ This is sample code for a Salesforce admin or developer to deploy, try and adapt
 | `docs` | The documents listed above |
 
 Deploy `core`, `shared` and the folder for your own model. The RetiFlo API key is entered in Salesforce Setup and must never be stored in this project.
+
+## License
+
+Released under the [MIT License](LICENSE). You may copy, change and use this code, including in your own products.

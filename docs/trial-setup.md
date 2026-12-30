@@ -6,8 +6,9 @@ RetiFlo is a retirement planning web app. This project is sample code that shows
 
 Follow the steps in order. Run every command from the project's root folder, the one that contains `sfdx-project.json`. Replace anything in angle brackets, such as `<your-org-alias>`, with your own value.
 
-## 1. Check what you need
+## 1. Check what you need and get the code
 
+- **Git**, to download the project. Check it with `git --version`. Without Git, you can download a ZIP file instead, as described below.
 - **Salesforce CLI**, the `sf` command. Check it with `sf --version`.
 - **An org to deploy to.** Either of these works:
   - A Dev Hub, which is an org allowed to create scratch orgs (temporary, empty Salesforce orgs).
@@ -18,6 +19,26 @@ Follow the steps in order. Run every command from the project's root folder, the
 - **The firm's lead advisor in RetiFlo**, to issue the firm's API key. Other advisors at the firm cannot do it. If that is not you, arrange for the lead advisor to be available for step 7. Do not issue the key yet, because RetiFlo shows it only once.
 
 Do not run the trial in a production org. The screen lists every client it finds in the org, including real ones, and can send them to RetiFlo.
+
+### Get the code
+
+1. In a terminal, go to the folder where you keep your projects and download the project.
+
+   ```bash
+   git clone https://github.com/RetiFlo/retiflo-salesforce-example.git
+   ```
+
+   Without Git, open `https://github.com/RetiFlo/retiflo-salesforce-example` in a browser, choose **Code**, then **Download ZIP**, and unzip the file.
+
+2. Move into the project's root folder. Every later command is run from here.
+
+   ```bash
+   cd retiflo-salesforce-example
+   ```
+
+   If you downloaded the ZIP file, the folder is named `retiflo-salesforce-example-main`.
+
+You do not need to run `npm install` to try the screen. It is only needed to run the project's own JavaScript tests.
 
 ## 2. Choose your client model
 
