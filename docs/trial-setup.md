@@ -233,6 +233,37 @@ A key does not expire by age. It works until the lead advisor rotates or revokes
 
 Each script creates invented people with email addresses at `example.com`. Some records are wrong on purpose, so that you can see how problems are reported. Each script does nothing if its samples already exist, so it is safe to run twice.
 
+### Choose the advisors first
+
+RetiFlo needs an advisor of your firm for each client. The screen sends the client's **RetiFlo Advisor Email**. When a client has none, it sends the email of the Salesforce user who owns the record. RetiFlo may not accept an email that is not an advisor's.
+
+Each script has two lines near the top that decide this. Set them before you run the script, and set them the same way in every script you run.
+
+```apex
+String ADVISOR_EMAIL = null;
+String OWNER_USERNAME = null;
+```
+
+- `ADVISOR_EMAIL` is the email an advisor of your firm signs in to RetiFlo with, in single quotes.
+- `OWNER_USERNAME` is the username, in single quotes, of a Salesforce user whose email is an advisor's RetiFlo sign-in email.
+
+| You set | Result |
+| --- | --- |
+| Neither | No client has an advisor email, and you own every record |
+| Only `ADVISOR_EMAIL` | Every client has that advisor email |
+| Only `OWNER_USERNAME` | No client has an advisor email, and that user owns every client |
+| Both | The clients alternate. One has the advisor email. The next has none and is owned by that user |
+
+Setting both tries both ways of naming an advisor. With two advisors, put one in each line.
+
+A scratch org starts with one user. To add a user for `OWNER_USERNAME`, run this with the advisor's email. The command prints the new username.
+
+```bash
+sf org create user --target-org <your-org-alias> Email=<advisor-email> LastName=<advisor-last-name>
+```
+
+### Run the scripts
+
 Run the script for each model you deployed.
 
 Contacts:
@@ -261,11 +292,13 @@ sf apex run --file scripts/apex/seed-households.apex --target-org <your-org-alia
 
 Expected result: the command reports that the script ran successfully. The debug log contains a line such as `Created 11 sample clients and 3 partners.`
 
-Each script has a line near the top, `String ADVISOR_EMAIL = null;`. Before you run a script, you can replace `null` with the email, in single quotes, that an advisor of your firm signs in to RetiFlo with. Every sample client is then recorded with that advisor. If you leave it as `null`, each client is sent to RetiFlo with the email of the Salesforce user who owns the record, which RetiFlo may not recognize as an advisor.
-
 ## 9. Show the RetiFlo fields on the record page (optional)
 
-The project adds fields to Contact and Account but does not change your page layouts for them, so you will not see the new fields when you open a client. You need this step only to edit a client's filing status, partner or advisor in Salesforce.
+The project adds fields to Contact and Account but does not change your page layouts for them, so you will not see the new fields when you open a client.
+
+You can see and edit them without changing a layout. The **Contacts** tab has a list view named **RetiFlo Clients**, which also lists Person Accounts. If you deployed the household folder, the **Accounts** tab has one named **RetiFlo Households**. Both show the RetiFlo fields as columns.
+
+You need the rest of this step only to show the fields on the record page itself.
 
 1. In Setup, open **Object Manager**.
 2. Open the object for your model: **Contact**, **Person Account**, or **Account** for households.

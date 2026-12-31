@@ -9,9 +9,28 @@ if (![SELECT Id FROM Account WHERE Name = :MARKER LIMIT 1].isEmpty()) {
     System.debug('Sample households already exist; nothing was created.');
     return;
 }
-// The advisor to record on every sample client: the email an advisor of the firm signs in to RetiFlo
-// with. Leave null to send each record owner's email instead, which RetiFlo may not recognize.
+// RetiFlo needs an advisor of the firm for each client. The screen sends a client's advisor email, or
+// when the client has none, the email of the Salesforce user who owns the record.
+//
+// ADVISOR_EMAIL: the email an advisor of the firm signs in to RetiFlo with.
+// OWNER_USERNAME: the username of a Salesforce user whose email is an advisor's RetiFlo sign-in email.
+//
+// - Both null: no client gets an advisor email and you own every record.
+// - Only ADVISOR_EMAIL: every client gets that advisor email.
+// - Only OWNER_USERNAME: no client gets an advisor email and that user owns every client.
+// - Both: the clients alternate. One gets the advisor email; the next has none and is owned by that user.
 String ADVISOR_EMAIL = null;
+String OWNER_USERNAME = null;
+
+Id advisorOwnerId = null;
+if (OWNER_USERNAME != null) {
+    List<User> owners = [SELECT Id FROM User WHERE Username = :OWNER_USERNAME AND IsActive = true LIMIT 1];
+    if (owners.isEmpty()) {
+        System.debug('No active user has the username ' + OWNER_USERNAME + '; nothing was created.');
+        return;
+    }
+    advisorOwnerId = owners[0].Id;
+}
 
 Id personRecordType = Database.query(
     'SELECT Id FROM RecordType WHERE SobjectType = \'Account\' AND IsPersonType = true AND IsActive = true LIMIT 1'
@@ -35,7 +54,16 @@ List<List<String>> households = new List<List<String>>{
 
 List<Account> householdAccounts = new List<Account>();
 for (List<String> row : households) {
-    householdAccounts.add(new Account(Name = row[0], RetiFlo_Filing_Status__c = row[1], RetiFlo_Advisor_Email__c = ADVISOR_EMAIL));
+    Boolean ownedByAdvisor = advisorOwnerId != null && (ADVISOR_EMAIL == null || Math.mod(householdAccounts.size(), 2) == 1);
+    Account household = new Account(
+        Name = row[0],
+        RetiFlo_Filing_Status__c = row[1],
+        RetiFlo_Advisor_Email__c = ownedByAdvisor ? null : ADVISOR_EMAIL
+    );
+    if (ownedByAdvisor) {
+        household.OwnerId = advisorOwnerId;
+    }
+    householdAccounts.add(household);
 }
 insert householdAccounts;
 

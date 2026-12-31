@@ -8,9 +8,28 @@ if (![SELECT Id FROM Account WHERE Name = :SAMPLE_ACCOUNT LIMIT 1].isEmpty()) {
     System.debug('Sample clients already exist; nothing was created.');
     return;
 }
-// The advisor to record on every sample client: the email an advisor of the firm signs in to RetiFlo
-// with. Leave null to send each record owner's email instead, which RetiFlo may not recognize.
+// RetiFlo needs an advisor of the firm for each client. The screen sends a client's advisor email, or
+// when the client has none, the email of the Salesforce user who owns the record.
+//
+// ADVISOR_EMAIL: the email an advisor of the firm signs in to RetiFlo with.
+// OWNER_USERNAME: the username of a Salesforce user whose email is an advisor's RetiFlo sign-in email.
+//
+// - Both null: no client gets an advisor email and you own every record.
+// - Only ADVISOR_EMAIL: every client gets that advisor email.
+// - Only OWNER_USERNAME: no client gets an advisor email and that user owns every client.
+// - Both: the clients alternate. One gets the advisor email; the next has none and is owned by that user.
 String ADVISOR_EMAIL = null;
+String OWNER_USERNAME = null;
+
+Id advisorOwnerId = null;
+if (OWNER_USERNAME != null) {
+    List<User> owners = [SELECT Id FROM User WHERE Username = :OWNER_USERNAME AND IsActive = true LIMIT 1];
+    if (owners.isEmpty()) {
+        System.debug('No active user has the username ' + OWNER_USERNAME + '; nothing was created.');
+        return;
+    }
+    advisorOwnerId = owners[0].Id;
+}
 
 Account sample = new Account(Name = SAMPLE_ACCOUNT);
 insert sample;
@@ -37,6 +56,7 @@ List<List<String>> people = new List<List<String>>{
 List<Contact> partners = new List<Contact>();
 List<Contact> primaries = new List<Contact>();
 for (List<String> row : people) {
+    Boolean ownedByAdvisor = advisorOwnerId != null && (ADVISOR_EMAIL == null || Math.mod(primaries.size(), 2) == 1);
     Contact primary = new Contact(
         AccountId = sample.Id,
         FirstName = row[0],
@@ -44,8 +64,11 @@ for (List<String> row : people) {
         Email = (row[0] + '.' + row[1]).toLowerCase() + '@example.com',
         Birthdate = row[2] == null ? null : Date.valueOf(row[2]),
         RetiFlo_Filing_Status__c = row[4],
-        RetiFlo_Advisor_Email__c = ADVISOR_EMAIL
+        RetiFlo_Advisor_Email__c = ownedByAdvisor ? null : ADVISOR_EMAIL
     );
+    if (ownedByAdvisor) {
+        primary.OwnerId = advisorOwnerId;
+    }
     if (statePicklists && row[3].length() == 2) {
         primary.put('MailingCountryCode', 'US');
         primary.put('MailingStateCode', row[3]);
