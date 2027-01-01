@@ -235,7 +235,7 @@ Each script creates invented people with email addresses at `example.com`. Some 
 
 ### Choose the advisors first
 
-RetiFlo needs an advisor of your firm for each client. The screen sends the client's **RetiFlo Advisor Email**. When a client has none, it sends the email of the Salesforce user who owns the record. RetiFlo may not accept an email that is not an advisor's.
+RetiFlo needs an advisor of your firm for each client. The screen sends the client's **RetiFlo Advisor Email**. When a client has none, it sends the email of the Salesforce user who owns the record. If the email is not that of an advisor of your firm, RetiFlo still creates the client, but with no advisor, and the result on the screen carries a warning that begins `advisor_not_matched`.
 
 Each script has two lines near the top that decide this. Set them before you run the script, and set them the same way in every script you run.
 

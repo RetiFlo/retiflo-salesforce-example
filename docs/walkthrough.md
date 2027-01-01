@@ -2,7 +2,7 @@
 
 This is a trial script for the RetiFlo Sync screen, using the sample clients. Finish the [trial setup](trial-setup.md) first.
 
-**About the expected results.** The project has passed its automated tests against mocked (simulated) RetiFlo responses. It has not yet been run against a live RetiFlo. The results below come from reading the code, so note anything that differs. Refusal codes and messages that RetiFlo itself produces are described only in general terms.
+**About the expected results.** The project has passed its automated tests against mocked (simulated) RetiFlo responses. Against a live RetiFlo, these steps have been run so far: testing the connection, creating clients, a refusal by RetiFlo, refreshing, and linking. The results for the other steps come from reading the code, so note anything that differs. Only one of RetiFlo's own refusal messages, the one for a state it does not serve, has been seen.
 
 ## Before you start
 
@@ -28,6 +28,11 @@ Do not create Hannah Lindqvist until step 11. She must not be in RetiFlo when yo
 
 **You should see** a green line that begins `Connected to`, with your firm's name, the key's name, its scopes and two limits: calls a minute and creates a day.
 
+The line may end with `Advisor access:` and a sentence. RetiFlo sends this once it reports the firm's advisor access setting; until then the sentence is absent.
+
+- `only the advisors assigned to a client can open it`: the advisor RetiFlo reports for a client is the one who works with that client.
+- `every advisor of the firm can open every client`: the firm's lead has opened all clients to all advisors. RetiFlo still keeps and reports each client's assigned advisor, but that advisor is not the only one with access.
+
 **Why:** this confirms the host and the key before you change anything. The calls limit applies to your key. The creates limit is shared by all of the firm's keys.
 
 ## 2. Read the list
@@ -51,6 +56,7 @@ The Person Account samples alone give 6 listed and 2 with issues. The household 
 | Email, State, Date of birth | The primary person's details, from Salesforce |
 | Partner | The partner's name, if there is one |
 | Filing status | The tax filing status, from Salesforce |
+| Advisor | The advisor email that a create sends to RetiFlo. `(record owner)` after it means the client has no advisor email, so the email of the Salesforce user who owns the record is used |
 | RetiFlo status | `Not in RetiFlo`, or the client's status in RetiFlo, in words (see the table in step 4) |
 | Sync | How the two systems compared when last checked |
 | Issues and last result | Problems found in the Salesforce record, or the result of the last action on that row |
@@ -120,7 +126,7 @@ First, with the Salesforce checks on:
 | Nodob Missing | `salesforce_client_incomplete: The primary person needs a date of birth.` |
 | Joint Nopartner | `salesforce_client_incomplete: A married filing status needs a partner.` |
 | Longstate Spelled | `salesforce_client_incomplete: The state must be a two-letter code.` |
-| Island Resident | Passes the Salesforce checks, because `PR` is a two-letter code. It is sent, and the sample expects RetiFlo to refuse it as a state it does not serve |
+| Island Resident | Passes the Salesforce checks, because `PR` is a two-letter code. It is sent, and RetiFlo refuses it: `state_not_served (/primary/state): The state is not one RetiFlo serves: the fifty states and DC.` |
 | Future Born | `salesforce_client_incomplete: The primary person has a date of birth in the future.` |
 | Widowed Withpartner | `salesforce_client_incomplete: A surviving spouse filing status cannot have a partner.` |
 | Leaderless Household | `salesforce_client_incomplete: There is no primary person.` |
@@ -135,7 +141,7 @@ Now let RetiFlo judge them:
 3. Select the create button.
 4. Clear **Send even if incomplete (let RetiFlo validate)** when you have finished.
 
-**You should see** refusals from RetiFlo itself, as a code, usually the field at fault in brackets, and a message (to be confirmed: the exact codes and messages). If RetiFlo accepts one of these records, note it, then withdraw the client as in step 10.
+**You should see** refusals from RetiFlo itself, as a code, usually the field at fault in brackets, and a message. Island Resident's refusal in the table above is an example. The codes and messages for the other records have not been recorded yet. If RetiFlo accepts one of these records, note it, then withdraw the client as in step 10.
 
 **Why:** the option is there for testing. It shows that RetiFlo makes its own checks and how its refusals look.
 
@@ -143,7 +149,7 @@ Now let RetiFlo judge them:
 
 1. Select **Refresh from RetiFlo**.
 
-**You should see** a running count, then a message titled `Refreshed from RetiFlo`, such as `4 clients read.` It also says how many clients RetiFlo no longer lists, if there are any. Clients that were added in RetiFlo and have no Salesforce record appear at the end of the list.
+**You should see** a running count, then a message titled `Refreshed from RetiFlo`, such as `4 clients read.` It also says how many clients RetiFlo no longer lists, if there are any. Clients that were added in RetiFlo and have no Salesforce record appear at the end of the list. Their **Advisor** is the one RetiFlo reports, and it can be blank. RetiFlo reports the advisor the firm's lead assigned to the client. It reports none when nobody was assigned, when the client is assigned only to an assistant, and after the client's engagement has ended. The lead's own access to every client does not count as an assignment.
 
 **Why:** the screen compares Salesforce with a stored copy of RetiFlo's data, not with RetiFlo directly. Refreshing reads every client again and compares each one. If the refresh is interrupted, no client is marked as gone.
 
@@ -244,7 +250,7 @@ Withdraw the client:
 
 A firm can add clients in the RetiFlo app as well as from Salesforce. RetiFlo does not know which Salesforce record those clients belong to until you link them.
 
-1. In the RetiFlo app, add a client named Hannah Lindqvist with the email `hannah.lindqvist@example.com` (to be confirmed: the steps in RetiFlo). For the other models, use Aiko Tanaka with `aiko.tanaka@example.com`, or Kwame Osei-Mensah with `kwame.osei-mensah@example.com`.
+1. In the RetiFlo app, open **Clients**, select **Add client**, and add a client named Hannah Lindqvist with the email `hannah.lindqvist@example.com`. For the other models, use Aiko Tanaka with `aiko.tanaka@example.com`, or Kwame Osei-Mensah with `kwame.osei-mensah@example.com`.
 2. In Salesforce, set **Client model** to **All models**. Only clients in the current list are offered for linking.
 3. Select **Refresh from RetiFlo**.
 
@@ -256,7 +262,7 @@ A firm can add clients in the RetiFlo app as well as from Salesforce. RetiFlo do
 
 **You should see** the `RetiFlo only` row disappear. Hannah's Salesforce row shows `Linked` with her status, and a Sync state.
 
-**Why:** linking gives RetiFlo the id of the Salesforce record. It does not change the client's details in either system. If Sync shows differences, settle them with **Compare and apply…**.
+**Why:** linking gives RetiFlo the id of the Salesforce record. It does not change the client's details in either system. If Sync shows differences, settle them with **Compare and apply…**. Expect a difference in **Advisor** when RetiFlo reports no advisor for the client and Salesforce has one. Step 7 lists when RetiFlo reports none.
 
 ## 12. Read one client again
 
@@ -283,16 +289,45 @@ See the stored copies:
 1. Open the **RetiFlo Clients** tab.
 2. Choose the **All** list view.
 
-**You should see** one record for each client read from RetiFlo, with its status, sync state and number of differences. Walter's shows `Withdrawn` and `Gone`. It is named `RetiFlo client` followed by part of its RetiFlo id, because RetiFlo no longer returns his details.
+**You should see** one record for each client read from RetiFlo, with its status, sync state and number of differences. **Mode** says how a create from Salesforce made the client. It is blank for a client who was added in the RetiFlo app. Walter's shows `Withdrawn` and `Gone`. It is named `RetiFlo client` followed by part of its RetiFlo id, because RetiFlo no longer returns his details.
 
 **Why:** these copies are what the screen compares with.
 
 Open a record from either list to see all of its fields. A log record's **Message** holds RetiFlo's reason when it refused a call.
 
+A stored copy also has a history list at the bottom of its page. It shows each change of **Status**, **Advisor Email**, **Advisor Access** and **Sync State**, with the date and time of the refresh that first read the change. Salesforce records no history line for the values a record is created with. **Advisor Access** is the firm's setting from step 1 as it was at the last refresh, so a report can tell whether the advisor named that day was the only one with access.
+
+## 14. Run the refresh on a schedule (optional)
+
+RetiFlo does not record the date a client's status or advisor changed. The history list in step 13 dates a change by the refresh that first read it, so a refresh that runs every night dates each change to the day. The project includes a class for this, `RetiFloScheduledRefresh`, and does not schedule it for you.
+
+The scheduled refresh does what **Refresh from RetiFlo** does. It never changes a client in Salesforce or in RetiFlo.
+
+1. In Setup, enter `Apex Classes` in Quick Find and open **Apex Classes**.
+2. Select **Schedule Apex**.
+3. Enter a job name, such as `RetiFlo nightly refresh`.
+4. For **Apex Class**, choose `RetiFloScheduledRefresh`.
+5. Choose the days and a start time outside working hours, then save.
+
+To schedule it from a terminal instead, put this line in a file and run the file with `sf apex run --target-org <your-org-alias> --file <file>`. It runs the refresh at 2:00 AM every day, in the time zone of the user who runs the command:
+
+```apex
+System.schedule('RetiFlo nightly refresh', '0 0 2 * * ?', new RetiFloScheduledRefresh());
+```
+
+**You should see** the job in Setup under **Scheduled Jobs**. After it runs, the **RetiFlo API Logs** tab shows two `GET` calls for each page of clients, one to `/whoami` for the firm's advisor access setting and one to `/clients`, and the stored copies show a new **Last Fetched** time.
+
+**Why:** the job runs as the user who scheduled it. That user needs the `RetiFlo Sync User` permission set. If RetiFlo refuses a call, the run stops and marks no client as gone; the refusal is in the API log, and the next run starts again from the first page.
+
+The scheduled refresh has passed its automated tests. It has not yet been run on a schedule against a live RetiFlo.
+
+To date changes of the advisor on the Salesforce side, the project also turns on field history for **RetiFlo Advisor Email** on Contacts and on household Accounts. To see it, add the history related list to your page layout.
+
 ## Things to know while you test
 
 - The last column shows the results of your latest action. Rows that action did not touch show their current issues.
 - **Reload list** reads the list again from Salesforce and clears earlier results. Use it after you edit a record in Salesforce. The Sync state changes only after a refresh or a comparison.
+- RetiFlo does not require a partner's last name. When RetiFlo holds none, the partner's last name is not compared. If you write such a partner to Salesforce, the new record takes the primary person's last name.
 - While an action is running, the buttons and the row menus do nothing. Wait for it to finish.
 - If a result ends with a warning that begins `copy_not_saved`, RetiFlo did what you asked but Salesforce could not store its copy of the answer. Select **Refresh from RetiFlo** to read it again.
 

@@ -5,6 +5,14 @@
         <visible>true</visible>
     </applicationVisibilities>
     <classAccesses>
+        <apexClass>RetiFloRefreshJob</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RetiFloScheduledRefresh</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>RetiFloSyncController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -41,6 +49,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>RetiFlo_Client__c.Status__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>RetiFlo_Client__c.Advisor_Access__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

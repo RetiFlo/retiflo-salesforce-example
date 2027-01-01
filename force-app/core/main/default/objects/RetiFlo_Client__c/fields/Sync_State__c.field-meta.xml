@@ -4,6 +4,7 @@
     <description>Result of the last comparison with the linked Salesforce record. Gone: RetiFlo no longer lists this client.</description>
     <label>Sync State</label>
     <required>false</required>
+    <trackHistory>true</trackHistory>
     <type>Picklist</type>
     <valueSet>
         <restricted>true</restricted>

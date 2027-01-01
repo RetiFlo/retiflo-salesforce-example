@@ -15,11 +15,22 @@ jest.mock("@salesforce/apex/RetiFloSyncController.refreshPage", () => ({ default
 jest.mock("@salesforce/apex/RetiFloSyncController.finishRefresh", () => ({ default: jest.fn() }), { virtual: true });
 
 const ROWS = [
-  { key: "003A", externalId: "003A", name: "Dana Ortiz", sourceLabel: "Contacts", filingStatus: "single", issues: "", inRetiFlo: false },
+  {
+    key: "003A",
+    externalId: "003A",
+    name: "Dana Ortiz",
+    sourceLabel: "Contacts",
+    filingStatus: "single",
+    advisorEmail: "ruby@example.com",
+    advisorFromOwner: true,
+    issues: "",
+    inRetiFlo: false
+  },
   {
     key: "003B",
     externalId: "003B",
     name: "Marcus Bell",
+    advisorEmail: "john@example.com",
     sourceLabel: "Contacts",
     filingStatus: "married_filing_jointly",
     issues: "",
@@ -91,6 +102,9 @@ describe("c-retiflo-client-sync", () => {
     expect(data[1].statusLabel).toBe("Invited");
     expect(data[1].syncLabel).toBe("Differences (2)");
     expect(data[1].filingLabel).toBe("Married filing jointly");
+    expect(data[0].advisorLabel).toBe("ruby@example.com (record owner)");
+    expect(data[1].advisorLabel).toBe("john@example.com");
+    expect(data[2].advisorLabel).toBe("");
     expect(data[2].note).toBe("The primary person needs a date of birth.");
     expect(find(element, "summary").textContent).toBe("4 listed, 2 in RetiFlo, 1 with differences, 1 with issues");
     expect(find(element, "source").options.map((option) => option.value)).toEqual(["All", "Contact"]);
@@ -129,6 +143,7 @@ describe("c-retiflo-client-sync", () => {
 
     expect(find(element, "connection").textContent).toContain("Connected to Smith Associates");
     expect(find(element, "connection").textContent).toContain("500 creates a day");
+    expect(find(element, "connection").textContent).not.toContain("Advisor access");
     expect(find(element, "rotation-warning")).toBeNull();
   });
 
@@ -140,6 +155,7 @@ describe("c-retiflo-client-sync", () => {
       scopes: ["clients:read", "clients:write"],
       requestsPerMinute: 60,
       createsPerDay: 500,
+      advisorAccess: "all",
       rotatesAt: "2026-12-31T15:00:00.000Z"
     });
     const element = await mount();
@@ -147,6 +163,7 @@ describe("c-retiflo-client-sync", () => {
     find(element, "test-connection").click();
     await flush();
 
+    expect(find(element, "connection").textContent).toContain("every advisor of the firm can open every client");
     const warning = find(element, "rotation-warning").textContent;
     expect(warning).toContain("The key Salesforce holds was rotated in RetiFlo and stops working on ");
     expect(warning).toContain("2026");

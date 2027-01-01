@@ -4,7 +4,7 @@
     <description>A copy of one client as RetiFlo holds it, refreshed from the RetiFlo CRM API. One record per RetiFlo client.</description>
     <enableActivities>false</enableActivities>
     <enableBulkApi>true</enableBulkApi>
-    <enableHistory>false</enableHistory>
+    <enableHistory>true</enableHistory>
     <enableReports>true</enableReports>
     <enableSearch>true</enableSearch>
     <enableSharing>true</enableSharing>

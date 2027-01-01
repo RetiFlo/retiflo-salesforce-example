@@ -13,6 +13,11 @@ const USE_RETIFLO = "retiflo";
 const EMAIL = "primary.email";
 const ADVISOR = "advisorEmail";
 
+// Adds who the partner is to a "Yes", so a person sees what a choice would create or remove.
+function withDetail(shown, detail) {
+  return detail ? `${shown}: ${detail}` : shown;
+}
+
 // RetiFlo takes the primary person whole and the partner whole in a change, so a
 // choice is made per group, not per field. "identity" groups can be sent to
 // RetiFlo only until the person accepts or claims; the advisor can change later too.
@@ -153,8 +158,8 @@ export default class RetifloDiffModal extends LightningModal {
         .filter((difference) => group.fields.includes(difference.field))
         .map((difference) => ({
           ...difference,
-          salesforceShown: valueLabel(difference.field, difference.salesforceValue),
-          retifloShown: valueLabel(difference.field, difference.retifloValue)
+          salesforceShown: withDetail(valueLabel(difference.field, difference.salesforceValue), difference.salesforceDetail),
+          retifloShown: withDetail(valueLabel(difference.field, difference.retifloValue), difference.retifloDetail)
         }));
       if (rows.length === 0) {
         return null;
