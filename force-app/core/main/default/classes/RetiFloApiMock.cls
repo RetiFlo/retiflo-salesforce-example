@@ -97,6 +97,17 @@ public class RetiFloApiMock implements HttpCalloutMock {
     }
 
     /**
+     * @param advisorAccess The firm's advisor access mode (assigned or all), or null to leave it out
+     * @return a whoami answer's JSON
+     */
+    public static String whoAmIJson(String advisorAccess) {
+        return '{"apiVersion":"1","limits":{"requestsPerMinute":60,"createsPerDay":500,"rotationGraceHours":24},' +
+            '"firm":{"name":"Smith Associates"' +
+            (advisorAccess == null ? '' : ',"advisorAccess":"' + advisorAccess + '"') +
+            '},"credential":{"name":"Salesforce","scopes":["clients:read","clients:write"],"issuedAt":"2026-12-01T15:04:05.000Z"}}';
+    }
+
+    /**
      * @param code RetiFlo's refusal code
      * @param message Text for a person
      * @return a Problem body's JSON

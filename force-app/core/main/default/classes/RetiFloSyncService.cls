@@ -88,6 +88,9 @@ public with sharing class RetiFloSyncService {
         public Integer createsPerDay;
         @AuraEnabled
         public Integer rotationGraceHours;
+        /** Who can open a client: assigned or all; null when RetiFlo does not say. */
+        @AuraEnabled
+        public String advisorAccess;
         /** When a rotated key stops working; null when the key is not being rotated. */
         @AuraEnabled
         public Datetime rotatesAt;
@@ -104,6 +107,7 @@ public with sharing class RetiFloSyncService {
         try {
             RetiFloModels.WhoAmI me = this.api.whoAmI();
             connection.firmName = me.firm?.name;
+            connection.advisorAccess = me.firm?.advisorAccess;
             connection.credentialName = me.credential?.name;
             connection.scopes = me.credential?.scopes ?? new List<String>();
             connection.rotatesAt = me.credential?.rotatesAt;
@@ -158,7 +162,8 @@ public with sharing class RetiFloSyncService {
     }
 
     /**
-     * Reads one page of RetiFlo's clients into the stored copy.
+     * Reads one page of RetiFlo's clients into the stored copy, with the firm's
+     * advisor access mode at the time, which a whoami call made first supplies.
      * @param cursor The previous page's nextCursor, or null for the first page
      * @param refreshStartedAt The value the first page returned, or null on the first page
      * @return the outcome, with nextCursor, count and refreshStartedAt
@@ -167,8 +172,9 @@ public with sharing class RetiFloSyncService {
         Outcome outcome = begin(null);
         outcome.refreshStartedAt = refreshStartedAt ?? System.now();
         try {
+            String advisorAccess = this.api.whoAmI().firm?.advisorAccess;
             RetiFloModels.ClientPage page = this.api.listClients(cursor, PAGE_SIZE, null);
-            outcome.count = RetiFloSnapshotStore.store(page.clients, System.now()).size();
+            outcome.count = RetiFloSnapshotStore.store(page.clients, System.now(), advisorAccess).size();
             outcome.nextCursor = page.nextCursor;
         } catch (Exception e) {
             fail(outcome, e);

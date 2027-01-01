@@ -36,6 +36,12 @@ public with sharing class RetiFloClientRows {
         public String partnerName;
         @AuraEnabled
         public String filingStatus;
+        /** The advisor email a create would send: the recorded one, else the record owner's. */
+        @AuraEnabled
+        public String advisorEmail;
+        /** True when no advisor is recorded, so advisorEmail is the record owner's. */
+        @AuraEnabled
+        public Boolean advisorFromOwner = false;
         /** What this side's checks found wrong, as one text; blank when nothing. */
         @AuraEnabled
         public String issues;
@@ -85,7 +91,7 @@ public with sharing class RetiFloClientRows {
             rows.add(toRow(profile, copiesByExternalId.get(profile.externalId)));
         }
         for (RetiFlo_Client__c copy : [
-            SELECT Client_Id__c, Name, Status__c, Sync_State__c, Primary_Email__c, Primary_State__c, Last_Fetched__c
+            SELECT Client_Id__c, Name, Status__c, Sync_State__c, Primary_Email__c, Primary_State__c, Advisor_Email__c, Last_Fetched__c
             FROM RetiFlo_Client__c
             WHERE Sync_State__c = :RetiFloSnapshotStore.STATE_RETIFLO_ONLY
             WITH USER_MODE
@@ -127,6 +133,8 @@ public with sharing class RetiFloClientRows {
         row.dateOfBirth = profile.primary?.dateOfBirth;
         row.partnerName = RetiFloClientProfile.nameOf(profile.partner);
         row.filingStatus = profile.filingStatus;
+        row.advisorEmail = profile.effectiveAdvisorEmail();
+        row.advisorFromOwner = row.advisorEmail != null && String.isBlank(profile.advisorEmail);
         row.issues = String.join(profile.validate(), ' ');
         if (copy != null) {
             row.inRetiFlo = true;
@@ -148,6 +156,7 @@ public with sharing class RetiFloClientRows {
         row.name = copy.Name;
         row.email = copy.Primary_Email__c;
         row.state = copy.Primary_State__c;
+        row.advisorEmail = copy.Advisor_Email__c;
         row.inRetiFlo = true;
         row.retifloStatus = copy.Status__c;
         row.syncState = copy.Sync_State__c;

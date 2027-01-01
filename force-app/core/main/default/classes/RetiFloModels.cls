@@ -96,6 +96,8 @@ public with sharing class RetiFloModels {
     /** The firm a credential belongs to. */
     public class Firm {
         public String name;
+        /** Who can open a client: assigned (only the advisors assigned to them) or all (every advisor of the firm). */
+        public String advisorAccess;
     }
 
     /** The credential a call was made with. */

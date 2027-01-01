@@ -4,6 +4,7 @@
     <description>RetiFlo sign-in email of the firm's advisor this client belongs to. The record owner's email is used when blank.</description>
     <label>RetiFlo Advisor Email</label>
     <required>false</required>
+    <trackHistory>true</trackHistory>
     <type>Email</type>
     <unique>false</unique>
 </CustomField>

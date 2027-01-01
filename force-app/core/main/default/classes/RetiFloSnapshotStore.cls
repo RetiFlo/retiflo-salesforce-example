@@ -19,9 +19,27 @@ public with sharing class RetiFloSnapshotStore {
      * @return the copies as written
      */
     public static List<RetiFlo_Client__c> store(List<RetiFloModels.Client> clients, Datetime fetchedAt) {
+        return store(clients, fetchedAt, null);
+    }
+
+    /**
+     * Writes clients as RetiFlo returned them, with the firm's advisor access
+     * mode at the time. In "all" mode every advisor of the firm can open every
+     * client, so the advisor a copy names is the assignment on record, not the
+     * only advisor with access.
+     * @param clients Clients from the API
+     * @param fetchedAt When they were read
+     * @param advisorAccess The firm's mode from whoami (assigned or all); null leaves each copy's stored mode as it is
+     * @return the copies as written
+     */
+    public static List<RetiFlo_Client__c> store(List<RetiFloModels.Client> clients, Datetime fetchedAt, String advisorAccess) {
         List<RetiFlo_Client__c> snapshots = new List<RetiFlo_Client__c>();
         for (RetiFloModels.Client client : clients ?? new List<RetiFloModels.Client>()) {
-            snapshots.add(toSnapshot(client, fetchedAt));
+            RetiFlo_Client__c snapshot = toSnapshot(client, fetchedAt);
+            if (advisorAccess != null) {
+                snapshot.Advisor_Access__c = advisorAccess;
+            }
+            snapshots.add(snapshot);
         }
         if (snapshots.isEmpty()) {
             return snapshots;

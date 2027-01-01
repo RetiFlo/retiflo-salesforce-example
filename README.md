@@ -6,7 +6,7 @@ Its RetiFlo Sync screen lists a firm's Salesforce clients. From it, a user can c
 
 ## What it is not
 
-This is sample code for a Salesforce admin or developer to deploy, try and adapt. It is not an installable package, and it is not supported production code. It has passed automated tests against mocked responses, and has not yet been run against a live RetiFlo. Try it in a scratch org or sandbox, not in production.
+This is sample code for a Salesforce admin or developer to deploy, try and adapt. It is not an installable package, and it is not supported production code. It has passed automated tests against mocked responses. Only part of it has been run against a live RetiFlo: the connection test, creating clients, refreshing and linking. Try it in a scratch org or sandbox, not in production.
 
 ## Documentation
 
@@ -18,7 +18,7 @@ This is sample code for a Salesforce admin or developer to deploy, try and adapt
 
 | Folder | Contents |
 | --- | --- |
-| `force-app/core` | The API client, sync logic, screen, app, stored copies, API log and credentials setup |
+| `force-app/core` | The API client, sync logic, screen, app, stored copies, API log, a refresh that can be scheduled, and credentials setup |
 | `force-app/adapters/shared` | Contact fields and helper classes used by the samples |
 | `force-app/adapters/contact` | Sample for clients held as Contacts |
 | `force-app/adapters/person-account` | Sample for clients held as Person Accounts |

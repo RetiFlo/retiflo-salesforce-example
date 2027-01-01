@@ -58,6 +58,8 @@ private class RetiFloSyncControllerTest {
             Assert.areEqual(EXTERNAL_ID, row.key, 'The row is keyed by the CRM id');
             Assert.areEqual('Chris Andrews', row.name, 'The name is shown');
             Assert.areEqual('Layne Andrews', row.partnerName, 'The partner is shown');
+            Assert.areEqual('jay@smithassoc.example', row.advisorEmail, 'The recorded advisor is shown');
+            Assert.isFalse(row.advisorFromOwner, 'A recorded advisor is not the owner fallback');
             Assert.isFalse(row.inRetiFlo, 'It is not in RetiFlo yet');
             Assert.isNull(row.syncState, 'There is nothing to compare yet');
             Assert.isTrue(row.issues.contains('date of birth'), 'The missing date of birth is flagged');
@@ -131,7 +133,7 @@ private class RetiFloSyncControllerTest {
                 .answer(
                     200,
                     '{"apiVersion":"1","limits":{"requestsPerMinute":60,"createsPerDay":500,"rotationGraceHours":24},' +
-                        '"firm":{"name":"Smith Associates"},' +
+                        '"firm":{"name":"Smith Associates","advisorAccess":"all"},' +
                         '"credential":{"name":"Salesforce","scopes":["clients:read","clients:write"],"issuedAt":"2026-12-01T15:04:05.000Z"}}'
                 )
                 .install();
@@ -144,6 +146,7 @@ private class RetiFloSyncControllerTest {
             // Then
             Assert.isTrue(connection.success, 'The connection works');
             Assert.areEqual('Smith Associates', connection.firmName, 'The firm is shown');
+            Assert.areEqual('all', connection.advisorAccess, 'The advisor access mode is shown');
             Assert.areEqual(2, connection.scopes.size(), 'The scopes are shown');
             Assert.areEqual(60, connection.requestsPerMinute, 'The per-minute limit is shown');
             Assert.areEqual(500, connection.createsPerDay, 'The daily create limit is shown');
@@ -215,6 +218,7 @@ private class RetiFloSyncControllerTest {
             // Given
             salesforceWithCouple();
             new RetiFloApiMock()
+                .answer(200, RetiFloApiMock.whoAmIJson('assigned'))
                 .answer(200, '{"apiVersion":"1","clients":[' + RetiFloApiMock.clientJson(EXTERNAL_ID, 'active') + '],"nextCursor":null}')
                 .install();
 

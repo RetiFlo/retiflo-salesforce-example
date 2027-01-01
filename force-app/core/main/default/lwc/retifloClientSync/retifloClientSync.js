@@ -38,6 +38,7 @@ const COLUMNS = [
   { label: "Date of birth", fieldName: "dateOfBirth", type: "date-local", initialWidth: 125 },
   { label: "Partner", fieldName: "partnerName" },
   { label: "Filing status", fieldName: "filingLabel" },
+  { label: "Advisor", fieldName: "advisorLabel", wrapText: true },
   { label: "RetiFlo status", fieldName: "statusLabel", initialWidth: 140 },
   { label: "Sync", fieldName: "syncLabel", initialWidth: 150 },
   {
@@ -92,6 +93,20 @@ function describeOutcome(outcome, done = "Created") {
 }
 
 // Statuses in which the person has not yet accepted, so a withdrawal is possible.
+/**
+ * In "all" mode every advisor of the firm can open every client, so a client's
+ * advisor is the assignment on record, not the only advisor with access.
+ */
+function advisorAccessNote(advisorAccess) {
+  if (advisorAccess === "all") {
+    return " Advisor access: every advisor of the firm can open every client.";
+  }
+  if (advisorAccess === "assigned") {
+    return " Advisor access: only the advisors assigned to a client can open it.";
+  }
+  return "";
+}
+
 const WITHDRAWABLE = ["created", "invited", "expired"];
 // Statuses in which an invitation (or, for a hands-off client, an invitation to claim) can be sent.
 const INVITABLE = ["created", "invited", "expired", "provisioned"];
@@ -180,7 +195,8 @@ export default class RetifloClientSync extends LightningElement {
     }
     return (
       `Connected to ${c.firmName} with key "${c.credentialName}" (${(c.scopes || []).join(", ") || "no scopes"}). ` +
-      `Limits: ${c.requestsPerMinute} calls a minute, ${c.createsPerDay} creates a day.`
+      `Limits: ${c.requestsPerMinute} calls a minute, ${c.createsPerDay} creates a day.` +
+      advisorAccessNote(c.advisorAccess)
     );
   }
 
@@ -233,6 +249,7 @@ export default class RetifloClientSync extends LightningElement {
     return {
       ...row,
       filingLabel: filingLabel(row.filingStatus),
+      advisorLabel: row.advisorEmail ? row.advisorEmail + (row.advisorFromOwner ? " (record owner)" : "") : "",
       statusLabel: row.inRetiFlo ? statusLabel(row.retifloStatus) : "Not in RetiFlo",
       syncLabel: sync,
       note: result ? result.text : row.issues,

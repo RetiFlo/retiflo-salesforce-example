@@ -9,9 +9,28 @@ if (Database.countQuery('SELECT COUNT() FROM Account WHERE IsPersonAccount = tru
     System.debug('Sample Person Accounts already exist; nothing was created.');
     return;
 }
-// The advisor to record on every sample client: the email an advisor of the firm signs in to RetiFlo
-// with. Leave null to send each record owner's email instead, which RetiFlo may not recognize.
+// RetiFlo needs an advisor of the firm for each client. The screen sends a client's advisor email, or
+// when the client has none, the email of the Salesforce user who owns the record.
+//
+// ADVISOR_EMAIL: the email an advisor of the firm signs in to RetiFlo with.
+// OWNER_USERNAME: the username of a Salesforce user whose email is an advisor's RetiFlo sign-in email.
+//
+// - Both null: no client gets an advisor email and you own every record.
+// - Only ADVISOR_EMAIL: every client gets that advisor email.
+// - Only OWNER_USERNAME: no client gets an advisor email and that user owns every client.
+// - Both: the clients alternate. One gets the advisor email; the next has none and is owned by that user.
 String ADVISOR_EMAIL = null;
+String OWNER_USERNAME = null;
+
+Id advisorOwnerId = null;
+if (OWNER_USERNAME != null) {
+    List<User> owners = [SELECT Id FROM User WHERE Username = :OWNER_USERNAME AND IsActive = true LIMIT 1];
+    if (owners.isEmpty()) {
+        System.debug('No active user has the username ' + OWNER_USERNAME + '; nothing was created.');
+        return;
+    }
+    advisorOwnerId = owners[0].Id;
+}
 
 Id personRecordType = Database.query(
     'SELECT Id FROM RecordType WHERE SobjectType = \'Account\' AND IsPersonType = true AND IsActive = true LIMIT 1'
@@ -33,6 +52,7 @@ List<List<String>> people = new List<List<String>>{
 List<Account> primaries = new List<Account>();
 List<Account> partners = new List<Account>();
 for (List<String> row : people) {
+    Boolean ownedByAdvisor = advisorOwnerId != null && (ADVISOR_EMAIL == null || Math.mod(primaries.size(), 2) == 1);
     Account primary = new Account();
     primary.put('RecordTypeId', personRecordType);
     primary.put('FirstName', row[0]);
@@ -46,7 +66,10 @@ for (List<String> row : people) {
         primary.put('PersonMailingState', row[3]);
     }
     primary.put('RetiFlo_Filing_Status__pc', row[4]);
-    primary.put('RetiFlo_Advisor_Email__pc', ADVISOR_EMAIL);
+    primary.put('RetiFlo_Advisor_Email__pc', ownedByAdvisor ? null : ADVISOR_EMAIL);
+    if (ownedByAdvisor) {
+        primary.put('OwnerId', advisorOwnerId);
+    }
     primaries.add(primary);
     Account partner;
     if (row[5] != null) {

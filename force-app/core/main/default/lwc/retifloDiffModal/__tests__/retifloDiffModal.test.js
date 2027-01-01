@@ -97,13 +97,13 @@ describe("c-retiflo-diff-modal", () => {
 
   it("shows filing statuses and yes or no in words", async () => {
     getDifferences.mockResolvedValue([
-      { field: "hasPartner", label: "Has a partner", salesforceValue: "true", retifloValue: "false" },
+      { field: "hasPartner", label: "Has a partner", salesforceValue: "true", retifloValue: "false", salesforceDetail: "Layne Andrews, born 1970-02-03" },
       FILING
     ]);
     const element = await open();
 
     const cells = (field) => [...element.shadowRoot.querySelectorAll(`tr[data-field="${field}"] td`)].map((cell) => cell.textContent);
-    expect(cells("hasPartner")).toEqual(["Yes", "No"]);
+    expect(cells("hasPartner")).toEqual(["Yes: Layne Andrews, born 1970-02-03", "No"]);
     expect(cells("filingStatus")).toEqual(["Single", "Head of household"]);
   });
 

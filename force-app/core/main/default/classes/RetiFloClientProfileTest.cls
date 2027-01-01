@@ -170,6 +170,24 @@ private class RetiFloClientProfileTest {
             // Then
             Assert.areEqual(1, differences.size(), 'Partner details are not compared when one side has none');
             Assert.areEqual(RetiFloClientProfile.HAS_PARTNER, differences[0].field, 'The difference is on has-partner');
+            Assert.isTrue(differences[0].salesforceDetail.startsWith(RetiFloClientProfile.nameOf(ours.partner)), 'The partner Salesforce holds is named');
+            Assert.isNull(differences[0].retifloDetail, 'The side with no partner has nothing to name');
+        }
+    }
+
+    @IsTest
+    static void shouldNotCompareLastName_WhenRetiFloHoldsNoneForPartner() {
+        System.runAs(RetiFloTestAccess.me()) {
+            // Given
+            RetiFloClientProfile ours = couple();
+            RetiFloClientProfile theirs = couple();
+            theirs.partner.lastName = null;
+
+            // When
+            List<RetiFloClientDifference> differences = RetiFloClientDifference.compare(ours, theirs);
+
+            // Then
+            Assert.areEqual(0, differences.size(), 'A last name RetiFlo does not hold is not a difference');
         }
     }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>RetiFlo_Clients</fullName>
+    <columns>FULL_NAME</columns>
+    <columns>CONTACT.EMAIL</columns>
+    <columns>CONTACT.BIRTHDATE</columns>
+    <columns>CONTACT.ADDRESS2_STATE</columns>
+    <columns>RetiFlo_Filing_Status__c</columns>
+    <columns>RetiFlo_Partner__c</columns>
+    <columns>RetiFlo_Advisor_Email__c</columns>
+    <columns>CORE.USERS.ALIAS</columns>
+    <filterScope>Everything</filterScope>
+    <label>RetiFlo Clients</label>
+</ListView>

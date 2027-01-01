@@ -163,6 +163,7 @@ private class RetiFloSyncServiceTest {
                 '"advisorEmail":null,"primary":{"firstName":"Dana","lastName":"Ortiz","email":"dana@example.com","dateOfBirth":"1961-01-05","state":"TX"},' +
                 '"filingStatus":"single","hasPartner":false,"partner":null,"createdAt":"2026-12-02T15:04:05.000Z"}';
             RetiFloApiMock mock = new RetiFloApiMock()
+                .answer(200, RetiFloApiMock.whoAmIJson('all'))
                 .answer(
                     200,
                     '{"apiVersion":"1","clients":[' + RetiFloApiMock.clientJson(EXTERNAL_ID, 'active') + ',' + appClient + '],"nextCursor":"next=="}'
@@ -181,8 +182,9 @@ private class RetiFloSyncServiceTest {
             Assert.isNotNull(outcome.refreshStartedAt, 'The refresh start is returned for later pages');
             Assert.isTrue(mock.lastRequest().getEndpoint().endsWith('/clients?limit=200'), 'A full page is asked for');
             Map<String, String> stateByName = new Map<String, String>();
-            for (RetiFlo_Client__c copy : [SELECT Name, Sync_State__c FROM RetiFlo_Client__c]) {
+            for (RetiFlo_Client__c copy : [SELECT Name, Sync_State__c, Advisor_Access__c FROM RetiFlo_Client__c]) {
                 stateByName.put(copy.Name, copy.Sync_State__c);
+                Assert.areEqual('all', copy.Advisor_Access__c, 'The firm\'s advisor access mode is stored with each copy');
             }
             Assert.areEqual(RetiFloSnapshotStore.STATE_IN_SYNC, stateByName.get('Chris Andrews'), 'The linked client is compared');
             Assert.areEqual(RetiFloSnapshotStore.STATE_RETIFLO_ONLY, stateByName.get('Dana Ortiz'), 'The app\'s client has no Salesforce side');
@@ -202,6 +204,7 @@ private class RetiFloSyncServiceTest {
                 Last_Fetched__c = System.now().addDays(-1)
             );
             new RetiFloApiMock()
+                .answer(200, RetiFloApiMock.whoAmIJson(null))
                 .answer(200, '{"apiVersion":"1","clients":[' + RetiFloApiMock.clientJson(EXTERNAL_ID, 'active') + '],"nextCursor":null}')
                 .install();
             RetiFloSyncService service = new RetiFloSyncService();
