@@ -229,6 +229,8 @@ Both actions are in the **⋯** menu on the key's row in RetiFlo.
 
 A key does not expire by age. It works until the lead advisor rotates or revokes it. RetiFlo sends no email or notice when a rotated key is about to stop, so the RetiFlo Sync screen warns you instead. While Salesforce still holds a key that has been rotated, **Test connection** adds a red line that begins `The key Salesforce holds was rotated in RetiFlo` and gives the time it stops working. The line goes away once you have entered the new key.
 
+After you enter a rotated key, select **Test connection** to check it. If the red line is still there, the value you saved is the old key, not the new one. This happens when an earlier key is still on the clipboard or on a RetiFlo page left open from an earlier rotation. Rotate again, copy the key that RetiFlo shows, save it in Salesforce and test once more. Salesforce uses a saved value at once, so there is no need to wait.
+
 ## 8. Load the sample clients
 
 Each script creates invented people with email addresses at `example.com`. Some records are wrong on purpose, so that you can see how problems are reported. Each script does nothing if its samples already exist, so it is safe to run twice.

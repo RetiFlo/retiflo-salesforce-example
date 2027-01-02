@@ -141,7 +141,20 @@ Now let RetiFlo judge them:
 3. Select the create button.
 4. Clear **Send even if incomplete (let RetiFlo validate)** when you have finished.
 
-**You should see** refusals from RetiFlo itself, as a code, usually the field at fault in brackets, and a message. Island Resident's refusal in the table above is an example. The codes and messages for the other records have not been recorded yet. If RetiFlo accepts one of these records, note it, then withdraw the client as in step 10.
+**You should see** refusals from RetiFlo itself, as a code, usually the field at fault in brackets, and a message. These have been recorded:
+
+| Client | RetiFlo's refusal |
+| --- | --- |
+| Nodob Missing | `field_required (/primary/dateOfBirth): A required field is missing; nothing missing is filled in.` |
+| Joint Nopartner | `filing_status_contradicts_partner (/filingStatus): The filing status contradicts hasPartner: a joint or separate return needs a partner, a surviving spouse's has none.` |
+| Island Resident | `state_not_served (/primary/state): The state is not one RetiFlo serves: the fifty states and DC.` |
+| Longstate Spelled | `field_invalid (/primary/state): A field is malformed: the wrong type, length or format, or a value the contract does not name.` |
+| Future Born | `date_of_birth_invalid (/primary/dateOfBirth): dateOfBirth must be a real calendar date, YYYY-MM-DD, no later than today.` |
+| Widowed Withpartner | The same `filing_status_contradicts_partner` refusal as Joint Nopartner |
+| Leaderless Household | `field_required (/primary): A required field is missing; nothing missing is filled in.` |
+| Halfpair Household | The same `filing_status_contradicts_partner` refusal as Joint Nopartner |
+
+If RetiFlo accepts one of these records, note it, then withdraw the client as in step 10.
 
 **Why:** the option is there for testing. It shows that RetiFlo makes its own checks and how its refusals look.
 
@@ -319,7 +332,7 @@ System.schedule('RetiFlo nightly refresh', '0 0 2 * * ?', new RetiFloScheduledRe
 
 **Why:** the job runs as the user who scheduled it. That user needs the `RetiFlo Sync User` permission set. If RetiFlo refuses a call, the run stops and marks no client as gone; the refusal is in the API log, and the next run starts again from the first page.
 
-The scheduled refresh has passed its automated tests. It has not yet been run on a schedule against a live RetiFlo.
+The scheduled refresh has passed its automated tests and has been started by hand against a live RetiFlo with one page of clients. It has not yet been left to fire on a schedule, or run against more than one page.
 
 To date changes of the advisor on the Salesforce side, the project also turns on field history for **RetiFlo Advisor Email** on Contacts and on household Accounts. To see it, add the history related list to your page layout.
 
